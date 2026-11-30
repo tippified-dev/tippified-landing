@@ -430,68 +430,129 @@ export default function CampaignDetailsPage() {
         </div>
 
         {/* APPROVED */}
-        {campaign.status.value === "approved" && campaign.slug && (
-          <section className="mb-8 rounded-3x1 border border-green-200 bg-green-50 p-6 md:p-7">
-            <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
-              <div className="flex items-start gap-4">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white text-green-700 shadow-sm">
-                  <FiCheckCircle size={22} />
-                </div>
-                <div>
-                  <h2
-                    className={`${fredoka.className} text-[20px] font-bold leading-7 text-green-900`}
+        {/* CAMPAIGN APPROVAL / LIVE STATUS */}
+        {["approved", "active"].includes(campaign.status.value) &&
+          campaign.slug && (
+            <section
+              className={`mb-8 rounded-3xl border p-6 md:p-7 ${
+                campaign.status.value === "active"
+                  ? "border-green-200 bg-green-50"
+                  : "border-purple-200 bg-purple-50"
+              }`}
+            >
+              <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+                <div className="flex items-start gap-4">
+                  <div
+                    className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white shadow-sm ${
+                      campaign.status.value === "active"
+                        ? "text-green-700"
+                        : "text-purple-700"
+                    }`}
                   >
-                    Your campaign is approved!
-                  </h2>
-                  <p className="mt-1 text-[15px] leading-6 text-green-700">
-                    Your public campaign page is ready to share with supporters.
-                  </p>
-                </div>
-              </div>
-              <span className="inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full bg-green-100 px-4 py-2 text-[13px] font-bold text-green-800">
-                <span className="h-1.5 w-1.5 rounded-full bg-current" />
-                Approved
-              </span>
-            </div>
+                    <FiCheckCircle size={22} />
+                  </div>
 
-            <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-              <a
-                href={publicCampaignUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex min-w-0 flex-1 items-center justify-between gap-3 rounded-xl border border-green-200 bg-white px-4 py-3.5 text-sm font-medium text-purple-700 hover:underline"
-              >
-                <span className="truncate">{publicCampaignUrl}</span>
-                <FiExternalLink size={16} className="shrink-0" />
-              </a>
-              <button
-                type="button"
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(publicCampaignUrl);
-                    setUrlCopied(true);
-                    setTimeout(() => setUrlCopied(false), 2500);
-                  } catch {
-                    setUrlCopied(false);
-                  }
-                }}
-                className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-green-700 px-6 text-sm font-bold text-white transition hover:bg-green-800"
-              >
-                <FiCopy size={16} />
-                {urlCopied ? "Copied!" : "Copy URL"}
-              </button>
-            </div>
-            {!subscriptionActive && (
-              <Link
-                href={`/crowdfunding/checkout/${campaign.id}`}
-                className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-purple-700 px-6 text-sm font-bold text-white transition hover:bg-purple-800 sm:w-auto"
-              >
-                Activate this campaign
-                <FiExternalLink size={16} />
-              </Link>
-            )}
-          </section>
-        )}
+                  <div>
+                    <h2
+                      className={`${fredoka.className} text-[20px] font-bold leading-7 ${
+                        campaign.status.value === "active"
+                          ? "text-green-900"
+                          : "text-purple-900"
+                      }`}
+                    >
+                      {campaign.status.value === "active"
+                        ? "Your campaign is live!"
+                        : "Your campaign is approved!"}
+                    </h2>
+
+                    <p
+                      className={`mt-1 text-[15px] leading-6 ${
+                        campaign.status.value === "active"
+                          ? "text-green-700"
+                          : "text-purple-700"
+                      }`}
+                    >
+                      {campaign.status.value === "active"
+                        ? "Your campaign is now live. Share your campaign link with supporters and start receiving contributions."
+                        : "Your campaign has passed review. Activate your crowdfunding subscription to make it live and start receiving contributions."}
+                    </p>
+                  </div>
+                </div>
+
+                <span
+                  className={`inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-bold ${
+                    campaign.status.value === "active"
+                      ? "bg-green-100 text-green-800"
+                      : "bg-purple-100 text-purple-800"
+                  }`}
+                >
+                  <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                  {campaign.status.value === "active" ? "Live" : "Approved"}
+                </span>
+              </div>
+
+              {/* PUBLIC CAMPAIGN LINK — ACTIVE CAMPAIGNS ONLY */}
+              {campaign.status.value === "active" && (
+                <div className="mt-6">
+                  <p className="mb-2 text-[12px] font-bold uppercase tracking-[1.2px] text-green-800">
+                    Your public campaign link
+                  </p>
+
+                  <div className="flex flex-col gap-3 sm:flex-row">
+                    <a
+                      href={publicCampaignUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex min-w-0 flex-1 items-center justify-between gap-3 rounded-xl border border-green-200 bg-white px-4 py-3.5 text-sm font-medium text-purple-700 transition hover:border-green-400 hover:underline"
+                    >
+                      <span className="truncate">{publicCampaignUrl}</span>
+                      <FiExternalLink size={16} className="shrink-0" />
+                    </a>
+
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(
+                            publicCampaignUrl,
+                          );
+                          setUrlCopied(true);
+                          setTimeout(() => setUrlCopied(false), 2500);
+                        } catch {
+                          setUrlCopied(false);
+                        }
+                      }}
+                      className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-green-700 px-6 text-sm font-bold text-white transition hover:bg-green-800"
+                    >
+                      <FiCopy size={16} />
+                      {urlCopied ? "Copied!" : "Copy URL"}
+                    </button>
+                  </div>
+
+                  <a
+                    href={publicCampaignUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-green-700 px-6 text-sm font-bold text-white transition hover:bg-green-800 sm:w-auto"
+                  >
+                    View live campaign
+                    <FiExternalLink size={16} />
+                  </a>
+                </div>
+              )}
+
+              {/* ACTIVATION BUTTON — APPROVED CAMPAIGNS ONLY */}
+              {campaign.status.value === "approved" && !subscriptionActive && (
+                <Link
+                  href={`/crowdfunding/checkout/${campaign.id}`}
+                  className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-purple-700 px-6 text-sm font-bold text-white transition hover:bg-purple-800 sm:w-auto"
+                >
+                  Activate this campaign
+                  <FiExternalLink size={16} />
+                </Link>
+              )}
+            </section>
+          )}
 
         {/* BANNER */}
         {campaign.banner_url ? (
