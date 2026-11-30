@@ -303,17 +303,18 @@ export default function PublicCampaignPage() {
         {/* Campaign */}
         <section className="overflow-hidden rounded-3xl bg-white shadow-sm">
           {/* Campaign banner */}
-          <div className="relative min-h-64 overflow-hidden bg-linear-to-br from-purple-100 via-purple-50 to-[#EDE9FE] sm:min-h-96">
+          <div className="relative isolate h-70 w-full overflow-hidden bg-linear-to-br from-purple-100 via-purple-50 to-[#EDE9FE] sm:h-95 lg:h-115">
             {currentCampaign.banner_url ? (
               <Image
                 src={currentCampaign.banner_url}
                 alt={currentCampaign.name}
                 fill
+                priority
                 sizes="100vw"
                 className="object-cover"
               />
             ) : (
-              <div className="flex min-h-64 items-center justify-center sm:min-h-96">
+              <div className="flex h-full items-center justify-center">
                 <div className="text-center">
                   <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-white text-3xl text-purple-400 shadow-sm">
                     <FiHeart />
@@ -326,8 +327,10 @@ export default function PublicCampaignPage() {
               </div>
             )}
 
-            <div className="absolute inset-0 bg-linear-to-t from-black/30 via-transparent to-transparent" />
+            {/* Image overlay */}
+            <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-black/30 via-transparent to-transparent" />
 
+            {/* Campaign category */}
             <div className="absolute bottom-5 left-5">
               <span className="rounded-full bg-white/95 px-4 py-2 text-xs font-semibold text-purple-700 shadow-sm">
                 {currentCampaign.category || "Campaign"}
