@@ -303,7 +303,7 @@ export default function PublicCampaignPage() {
         {/* Campaign */}
         <section className="overflow-hidden rounded-3xl bg-white shadow-sm">
           {/* Campaign banner */}
-          <div className="relative isolate h-70 w-full overflow-hidden bg-linear-to-br from-purple-100 via-purple-50 to-[#EDE9FE] sm:h-95 lg:h-115">
+          <div className="relative isolate h-[220px] w-full overflow-hidden bg-linear-to-br from-purple-100 via-purple-50 to-[#EDE9FE] sm:h-95 lg:h-115">
             {currentCampaign.banner_url ? (
               <Image
                 src={currentCampaign.banner_url}
