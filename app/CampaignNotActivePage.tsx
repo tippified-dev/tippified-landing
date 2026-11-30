@@ -14,7 +14,7 @@ import {
 import { bricolage, fredoka } from "./font";
 
 interface CampaignOrganisation {
-  name: string;
+  name: string | null;
 }
 
 interface Campaign {
@@ -33,7 +33,7 @@ export default function CampaignNotActivePage({
   const slug = params.slug;
 
   const campaignName = campaign.name;
-  const organisationName = campaign.organisation.name;
+  const organisationName = campaign.organisation?.name || "Campaign organiser";
   const organisationInitial = organisationName.charAt(0) || "T";
 
   const steps = [
@@ -78,7 +78,7 @@ export default function CampaignNotActivePage({
         </Link>
 
         {/* Main notice */}
-        <section className="overflow-hidden rounded-[28px] border border-purple-100 bg-white shadow-[0_24px_70px_-30px_rgba(109,40,217,0.22)] sm:rounded-4x1">
+        <section className="overflow-hidden rounded-[28px] border border-purple-100 bg-white shadow-[0_24px_70px_-30px_rgba(109,40,217,0.22)] sm:rounded-4xl">
           <div className="bg-linear-to-br from-purple-100 via-purple-50 to-[#EDE9FE] px-5 py-10 text-center sm:px-12 sm:py-14">
             <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-3x1 bg-white text-[32px] text-purple-600 shadow-sm">
               <FiClock />
