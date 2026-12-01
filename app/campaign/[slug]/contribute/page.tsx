@@ -292,7 +292,7 @@ export default function CampaignContributionPage() {
           <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Link
               href={liveHref}
-              className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3.5 text-base font-bold text-purple-700 ring-1 ring-purple-200 transition hover:bg-purple-50"
+              className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3.5 text-base font-bold text-purple-700 ring-1 ring-purple-200 hover:bg-purple-50"
             >
               <FiArrowLeft size={16} />
               Back to live campaign
@@ -319,44 +319,29 @@ export default function CampaignContributionPage() {
   const remaining = Math.max(target - raised, 0);
 
   return (
-    <main className="relative min-h-screen overflow-x-clip bg-[#F8F7FC] text-[#190D2E]">
+    <main className="relative min-h-screen overflow-x-hidden bg-[#F8F7FC] text-[#190D2E]">
       <style>{`
 @keyframes pulseDot {
 0%, 100% { transform: scale(1); opacity: 1 }
 50% { transform: scale(1.5); opacity: 0.5 }
-}
-@keyframes breathe {
-0%, 100% {
-transform: scale(1);
-box-shadow: 0 18px 36px -12px rgba(109,40,217,0.65), 0 0 0 0 rgba(109,40,217,0.35);
-}
-50% {
-transform: scale(1.03);
-box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0);
-}
-}
-@keyframes shineSweep {
-0% { transform: translateX(-140%) skewX(-18deg) }
-55%, 100% { transform: translateX(240%) skewX(-18deg) }
 }
 @keyframes shimmer {
 from { transform: translateX(-100%) }
 to { transform: translateX(220%) }
 }
 .live-dot { animation: pulseDot 1.6s ease-in-out infinite }
-.contribute-breathe { animation: breathe 2.4s ease-in-out infinite }
-.contribute-shine { animation: shineSweep 2.8s ease-in-out infinite }
 .progress-shimmer { animation: shimmer 2.2s ease-in-out infinite }
 @media (prefers-reduced-motion: reduce) {
-.contribute-breathe, .contribute-shine, .live-dot { animation: none }
+.live-dot, .progress-shimmer { animation: none }
 }
 `}</style>
 
-      <div className="pointer-events-none absolute -top-24 left-1/2 h-72 w-180 -translate-x-1/2 rounded-full bg-purple-200/40 blur-3xl" />
+      {/* Straight centered glow - no translate, no skew */}
+      <div className="pointer-events-none absolute top-0 right-0 left-0 mx-auto h-72 max-w-3xl rounded-full bg-purple-200/40 blur-3xl" />
 
-      {/* Sticky live total - same as live page */}
+      {/* Sticky live total */}
       <div className="sticky top-0 z-50 border-b border-purple-100/80 bg-white/85 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-3 sm:px-6">
+        <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-5 py-3 sm:px-6">
           <div className="min-w-0">
             <p className="flex items-center gap-2 text-xs font-bold tracking-[0.14em] text-purple-600 uppercase">
               <span className="relative flex h-2 w-2">
@@ -384,17 +369,14 @@ to { transform: translateX(220%) }
         </div>
       </div>
 
-      <div className="relative mx-auto max-w-5xl px-5 pt-6 pb-14 sm:px-6">
+      <div className="relative mx-auto w-full max-w-5xl px-5 pt-6 pb-14 sm:px-6">
         {/* Back link + current date */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
             href={liveHref}
-            className="group inline-flex items-center gap-2 rounded-full bg-white px-4 py-2.5 text-sm font-bold text-gray-600 shadow-sm ring-1 ring-purple-100 transition hover:text-purple-700 hover:ring-purple-200 active:scale-[0.98]"
+            className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2.5 text-sm font-bold text-gray-600 shadow-sm ring-1 ring-purple-100 hover:text-purple-700 hover:ring-purple-200"
           >
-            <FiArrowLeft
-              size={16}
-              className="text-purple-600 transition group-hover:-translate-x-0.5"
-            />
+            <FiArrowLeft size={16} className="text-purple-600" />
             Back to live campaign
           </Link>
           <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-gray-600 shadow-sm ring-1 ring-purple-100">
@@ -403,10 +385,10 @@ to { transform: translateX(220%) }
           </span>
         </div>
 
-        <div className="mt-6 grid items-start gap-6 lg:grid-cols-[0.9fr_1.1fr]">
+        <div className="mt-6 grid w-full items-start gap-6 lg:grid-cols-[0.9fr_1.1fr]">
           {/* Campaign summary */}
-          <section className="overflow-hidden rounded-[28px] bg-white shadow-sm ring-1 ring-purple-100">
-            <div className="relative aspect-video bg-purple-100">
+          <section className="w-full overflow-hidden rounded-[28px] bg-white shadow-sm ring-1 ring-purple-100">
+            <div className="relative aspect-video w-full bg-purple-100">
               {current.banner_url ? (
                 <Image
                   src={current.banner_url}
@@ -467,7 +449,7 @@ to { transform: translateX(220%) }
 
                 <div className="relative mt-5 h-3 overflow-hidden rounded-full bg-purple-100">
                   <div
-                    className="relative h-full rounded-full bg-linear-to-r from-purple-700 to-purple-400 transition-all duration-700"
+                    className="relative h-full rounded-full bg-linear-to-r from-purple-700 to-purple-400"
                     style={{ width: `${progressWidth}%` }}
                   >
                     <span className="progress-shimmer absolute inset-y-0 w-1/2 bg-white/40 blur-sm" />
@@ -506,7 +488,7 @@ to { transform: translateX(220%) }
           </section>
 
           {/* Contribution form */}
-          <section className="rounded-[28px] bg-white p-6 shadow-sm ring-1 ring-purple-100 sm:p-8">
+          <section className="w-full rounded-[28px] bg-white p-6 shadow-sm ring-1 ring-purple-100 sm:p-8">
             <div>
               <p className="text-sm font-bold tracking-[0.14em] text-purple-600 uppercase">
                 Make a difference
@@ -540,7 +522,7 @@ to { transform: translateX(220%) }
                     Contribution amount
                   </label>
 
-                  <div className="flex items-center overflow-hidden rounded-2xl border border-purple-200 bg-[#F8F7FC] transition focus-within:border-purple-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-purple-100">
+                  <div className="flex items-center overflow-hidden rounded-2xl border border-purple-200 bg-[#F8F7FC] focus-within:border-purple-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-purple-100">
                     <span className="border-r border-purple-100 px-5 py-5 text-base font-bold text-purple-700">
                       {fundraising.currency}
                     </span>
@@ -554,7 +536,7 @@ to { transform: translateX(220%) }
                       value={amount}
                       onChange={(event) => setAmount(event.target.value)}
                       placeholder="Enter amount"
-                      className="min-w-0 flex-1 bg-transparent px-5 py-5 text-[26px] font-extrabold text-[#190D2E] outline-none placeholder:text-[18px] placeholder:font-semibold placeholder:text-gray-400"
+                      className="min-w-0 flex-1 bg-transparent px-5 py-5 text-base font-extrabold text-[#190D2E] outline-none placeholder:text-[18px] placeholder:font-semibold placeholder:text-gray-400"
                     />
                   </div>
 
@@ -566,7 +548,7 @@ to { transform: translateX(220%) }
                           key={value}
                           type="button"
                           onClick={() => setAmount(String(value))}
-                          className={`rounded-xl px-2 py-3 text-sm font-bold transition active:scale-[0.98] ${
+                          className={`rounded-xl px-2 py-3 text-sm font-bold ${
                             active
                               ? "bg-purple-700 text-white shadow-md shadow-purple-600/25"
                               : "bg-purple-50 text-purple-700 ring-1 ring-purple-100 hover:bg-purple-100"
@@ -596,7 +578,7 @@ to { transform: translateX(220%) }
                     value={donorName}
                     onChange={(event) => setDonorName(event.target.value)}
                     placeholder="Enter your full name"
-                    className="w-full rounded-2xl border border-purple-200 bg-[#F8F7FC] px-5 py-4.5 text-base text-[#190D2E] outline-none transition placeholder:text-gray-400 focus:border-purple-500 focus:bg-white focus:ring-2 focus:ring-purple-100"
+                    className="w-full rounded-2xl border border-purple-200 bg-[#F8F7FC] px-5 py-4 text-base text-[#190D2E] outline-none placeholder:text-gray-400 focus:border-purple-500 focus:bg-white focus:ring-2 focus:ring-purple-100"
                   />
                 </div>
 
@@ -617,7 +599,7 @@ to { transform: translateX(220%) }
                     value={donorEmail}
                     onChange={(event) => setDonorEmail(event.target.value)}
                     placeholder="you@example.com"
-                    className="w-full rounded-2xl border border-purple-200 bg-[#F8F7FC] px-5 py-4.5 text-base text-[#190D2E] outline-none transition placeholder:text-gray-400 focus:border-purple-500 focus:bg-white focus:ring-2 focus:ring-purple-100"
+                    className="w-full rounded-2xl border border-purple-200 bg-[#F8F7FC] px-5 py-4 text-base text-[#190D2E] outline-none placeholder:text-gray-400 focus:border-purple-500 focus:bg-white focus:ring-2 focus:ring-purple-100"
                   />
                   <p className="mt-2.5 text-sm leading-6 text-gray-400">
                     Your email is used for payment processing and will not be
@@ -643,7 +625,7 @@ to { transform: translateX(220%) }
                     value={message}
                     onChange={(event) => setMessage(event.target.value)}
                     placeholder="Leave a message of encouragement..."
-                    className="w-full resize-none rounded-2xl border border-purple-200 bg-[#F8F7FC] px-5 py-4.5 text-base leading-7 text-[#190D2E] outline-none transition placeholder:text-gray-400 focus:border-purple-500 focus:bg-white focus:ring-2 focus:ring-purple-100"
+                    className="w-full resize-none rounded-2xl border border-purple-200 bg-[#F8F7FC] px-5 py-4 text-base leading-7 text-[#190D2E] outline-none placeholder:text-gray-400 focus:border-purple-500 focus:bg-white focus:ring-2 focus:ring-purple-100"
                   />
                   <p className="mt-1.5 text-right text-sm text-gray-400">
                     {message.length}/1000
@@ -661,7 +643,7 @@ to { transform: translateX(220%) }
                       type="button"
                       onClick={() => setIsAnonymous(false)}
                       aria-pressed={!isAnonymous}
-                      className={`rounded-2xl border p-5 text-left transition ${
+                      className={`rounded-2xl border p-5 text-left ${
                         !isAnonymous
                           ? "border-purple-500 bg-purple-50 ring-1 ring-purple-500"
                           : "border-purple-100 bg-white hover:bg-purple-50/50"
@@ -688,7 +670,7 @@ to { transform: translateX(220%) }
                       type="button"
                       onClick={() => setIsAnonymous(true)}
                       aria-pressed={isAnonymous}
-                      className={`rounded-2xl border p-5 text-left transition ${
+                      className={`rounded-2xl border p-5 text-left ${
                         isAnonymous
                           ? "border-purple-500 bg-purple-50 ring-1 ring-purple-500"
                           : "border-purple-100 bg-white hover:bg-purple-50/50"
@@ -721,12 +703,12 @@ to { transform: translateX(220%) }
                   </div>
                 )}
 
+                {/* Continue button - NO animation, completely static */}
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="contribute-breathe relative flex w-full items-center justify-center gap-3 overflow-hidden rounded-2xl bg-linear-to-r from-[#6D28D9] to-[#A78BFA] px-6 py-5 text-lg font-extrabold text-white transition hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 disabled:animate-none"
+                  className="flex w-full items-center justify-center gap-3 rounded-2xl bg-linear-to-r from-[#6D28D9] to-[#A78BFA] px-6 py-5 text-lg font-extrabold text-white shadow-[0_18px_36px_-14px_rgba(109,40,217,0.55)] disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  <span className="contribute-shine pointer-events-none absolute inset-y-0 w-1/3 bg-linear-to-r from-transparent via-white/30 to-transparent" />
                   {submitting ? (
                     <>
                       <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
