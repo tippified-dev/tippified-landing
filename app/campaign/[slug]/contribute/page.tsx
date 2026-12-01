@@ -3,14 +3,18 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import {
   FiArrowLeft,
+  FiArrowRight,
+  FiCalendar,
   FiCheckCircle,
-  FiHeart,
+  FiImage,
   FiLock,
   FiShield,
+  FiTrendingUp,
   FiUsers,
+  FiZap,
 } from "react-icons/fi";
 
 const API_BASE_URL = "https://api.tippified.com";
@@ -56,11 +60,7 @@ interface CheckoutResponse {
 
 function formatCurrency(amount: string | number, currency: string): string {
   const value = Number(amount);
-
-  if (!Number.isFinite(value)) {
-    return `${currency} 0`;
-  }
-
+  if (!Number.isFinite(value)) return `${currency} 0`;
   try {
     return new Intl.NumberFormat("en-NG", {
       style: "currency",
@@ -72,9 +72,44 @@ function formatCurrency(amount: string | number, currency: string): string {
   }
 }
 
+function formatToday(): string {
+  return new Intl.DateTimeFormat("en-NG", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(new Date());
+}
+
+function useAnimatedNumber(target: number): number {
+  const [display, setDisplay] = useState(0);
+  const prev = useRef(0);
+  useEffect(() => {
+    const from = prev.current;
+    if (from === target) return;
+    let raf = 0;
+    const start = performance.now();
+    const duration = 900;
+    const tick = (now: number) => {
+      const p = Math.min((now - start) / duration, 1);
+      const eased = 1 - Math.pow(1 - p, 3);
+      setDisplay(from + (target - from) * eased);
+      if (p < 1) raf = requestAnimationFrame(tick);
+      else prev.current = target;
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [target]);
+  return display;
+}
+
+const QUICK_AMOUNTS = [1000, 5000, 10000, 25000, 50000, 100000];
+
 export default function CampaignContributionPage() {
   const params = useParams<{ slug: string }>();
   const slug = params.slug;
+  // Change this one line if your live page lives elsewhere
+  const liveHref = `/campaign/${encodeURIComponent(slug)}`;
 
   const [campaign, setCampaign] = useState<CampaignResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -88,6 +123,9 @@ export default function CampaignContributionPage() {
 
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
+
+  const targetRaised = campaign ? Number(campaign.fundraising.total_raised) : 0;
+  const animatedRaised = useAnimatedNumber(targetRaised);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -231,9 +269,9 @@ export default function CampaignContributionPage() {
   if (loading) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#F8F7FC] px-5">
-        <div className="text-center">
+        <div className="w-full max-w-sm rounded-[28px] bg-white p-8 text-center shadow-sm ring-1 ring-purple-100">
           <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-purple-100 border-t-purple-700" />
-          <p className="mt-4 text-sm font-semibold text-purple-700">
+          <p className="mt-4 text-base font-semibold text-purple-700">
             Loading campaign...
           </p>
         </div>
@@ -244,20 +282,29 @@ export default function CampaignContributionPage() {
   if (pageError || !campaign || !current || !fundraising) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#F8F7FC] px-5">
-        <div className="w-full max-w-md rounded-3xl bg-white p-8 text-center shadow-sm ring-1 ring-purple-100">
-          <h1 className="font-['Bricolage_Grotesque'] text-xl font-bold text-[#190D2E]">
+        <div className="w-full max-w-md rounded-[28px] bg-white p-8 text-center shadow-sm ring-1 ring-purple-100">
+          <h1 className="font-['Bricolage_Grotesque'] text-2xl font-bold text-[#190D2E]">
             Campaign unavailable
           </h1>
-          <p className="mt-2 text-sm leading-6 text-gray-500">
+          <p className="mt-3 text-base leading-7 text-gray-500">
             {pageError || "We couldn't find this campaign."}
           </p>
-          <Link
-            href={`/campaign/${encodeURIComponent(slug)}`}
-            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-purple-700 px-5 py-3 text-sm font-bold text-white"
-          >
-            <FiArrowLeft size={15} />
-            Back to campaign
-          </Link>
+          <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <Link
+              href={liveHref}
+              className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3.5 text-base font-bold text-purple-700 ring-1 ring-purple-200 transition hover:bg-purple-50"
+            >
+              <FiArrowLeft size={16} />
+              Back to live campaign
+            </Link>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="rounded-xl bg-purple-700 px-6 py-3.5 text-base font-bold text-white"
+            >
+              Try again
+            </button>
+          </div>
         </div>
       </main>
     );
@@ -269,17 +316,92 @@ export default function CampaignContributionPage() {
   const progressWidth = Number.isFinite(progress)
     ? Math.min(Math.max(progress, 0), 100)
     : 0;
+  const remaining = Math.max(target - raised, 0);
 
   return (
-    <main className="min-h-screen bg-[#F8F7FC] px-4 py-7 text-[#190D2E] sm:px-6 sm:py-12">
-      <div className="mx-auto max-w-5xl">
-        <Link
-          href={`/campaign/${encodeURIComponent(slug)}`}
-          className="inline-flex items-center gap-2 text-sm font-semibold text-gray-500 transition hover:text-purple-700"
-        >
-          <FiArrowLeft size={17} />
-          Back to campaign
-        </Link>
+    <main className="relative min-h-screen overflow-x-clip bg-[#F8F7FC] text-[#190D2E]">
+      <style>{`
+@keyframes pulseDot {
+0%, 100% { transform: scale(1); opacity: 1 }
+50% { transform: scale(1.5); opacity: 0.5 }
+}
+@keyframes breathe {
+0%, 100% {
+transform: scale(1);
+box-shadow: 0 18px 36px -12px rgba(109,40,217,0.65), 0 0 0 0 rgba(109,40,217,0.35);
+}
+50% {
+transform: scale(1.03);
+box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0);
+}
+}
+@keyframes shineSweep {
+0% { transform: translateX(-140%) skewX(-18deg) }
+55%, 100% { transform: translateX(240%) skewX(-18deg) }
+}
+@keyframes shimmer {
+from { transform: translateX(-100%) }
+to { transform: translateX(220%) }
+}
+.live-dot { animation: pulseDot 1.6s ease-in-out infinite }
+.contribute-breathe { animation: breathe 2.4s ease-in-out infinite }
+.contribute-shine { animation: shineSweep 2.8s ease-in-out infinite }
+.progress-shimmer { animation: shimmer 2.2s ease-in-out infinite }
+@media (prefers-reduced-motion: reduce) {
+.contribute-breathe, .contribute-shine, .live-dot { animation: none }
+}
+`}</style>
+
+      <div className="pointer-events-none absolute -top-24 left-1/2 h-72 w-180 -translate-x-1/2 rounded-full bg-purple-200/40 blur-3xl" />
+
+      {/* Sticky live total - same as live page */}
+      <div className="sticky top-0 z-50 border-b border-purple-100/80 bg-white/85 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-3 sm:px-6">
+          <div className="min-w-0">
+            <p className="flex items-center gap-2 text-xs font-bold tracking-[0.14em] text-purple-600 uppercase">
+              <span className="relative flex h-2 w-2">
+                <span className="live-dot absolute h-full w-full rounded-full bg-purple-600" />
+                <span className="relative h-2 w-2 rounded-full bg-purple-700" />
+              </span>
+              Live total raised
+            </p>
+            <p className="mt-0.5 truncate font-['Bricolage_Grotesque'] text-[30px] leading-none font-extrabold tracking-tight sm:text-[38px]">
+              <span className="bg-linear-to-r from-[#6D28D9] to-[#A78BFA] bg-clip-text text-transparent">
+                {formatCurrency(animatedRaised, fundraising.currency)}
+              </span>
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-col items-end gap-1.5">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-100 px-3 py-1.5 text-xs font-bold text-purple-700">
+              <FiZap size={13} />
+              LIVE
+            </span>
+            <span className="hidden text-xs font-medium text-gray-400 sm:block">
+              {fundraising.contributor_count.toLocaleString("en-NG")}{" "}
+              contributors
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div className="relative mx-auto max-w-5xl px-5 pt-6 pb-14 sm:px-6">
+        {/* Back link + current date */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Link
+            href={liveHref}
+            className="group inline-flex items-center gap-2 rounded-full bg-white px-4 py-2.5 text-sm font-bold text-gray-600 shadow-sm ring-1 ring-purple-100 transition hover:text-purple-700 hover:ring-purple-200 active:scale-[0.98]"
+          >
+            <FiArrowLeft
+              size={16}
+              className="text-purple-600 transition group-hover:-translate-x-0.5"
+            />
+            Back to live campaign
+          </Link>
+          <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-gray-600 shadow-sm ring-1 ring-purple-100">
+            <FiCalendar className="text-purple-600" size={15} />
+            {formatToday()}
+          </span>
+        </div>
 
         <div className="mt-6 grid items-start gap-6 lg:grid-cols-[0.9fr_1.1fr]">
           {/* Campaign summary */}
@@ -295,71 +417,87 @@ export default function CampaignContributionPage() {
                   className="object-cover"
                 />
               ) : (
-                <div className="flex h-full items-center justify-center p-6 text-center">
-                  <FiHeart size={40} className="text-purple-400" />
+                <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
+                  <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/90 text-purple-500 shadow-sm">
+                    <FiImage size={24} />
+                  </span>
+                  <p className="text-base font-semibold text-purple-700">
+                    {current.name}
+                  </p>
                 </div>
               )}
+              <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-[#190D2E]/30 via-transparent to-transparent" />
             </div>
 
-            <div className="p-5 sm:p-6">
-              <span className="inline-flex rounded-full bg-purple-100 px-3 py-1.5 text-[11px] font-bold tracking-wide text-purple-700 uppercase">
+            <div className="p-6 sm:p-7">
+              <span className="inline-flex rounded-full bg-purple-100 px-3.5 py-1.5 text-xs font-bold tracking-wide text-purple-700 uppercase">
                 Campaign contribution
               </span>
 
-              <h1 className="mt-4 font-['Bricolage_Grotesque'] text-2xl leading-tight font-extrabold sm:text-3xl">
+              <h1 className="mt-4 font-['Bricolage_Grotesque'] text-[30px] leading-[1.15] font-extrabold sm:text-[34px]">
                 {current.name}
               </h1>
 
-              <p className="mt-2 text-sm text-gray-500">
+              <p className="mt-3 text-base leading-7 text-gray-500">
                 Organised by{" "}
-                <span className="font-semibold text-[#190D2E]">
+                <span className="font-bold text-[#190D2E]">
                   {current.organisation?.name || "Campaign organiser"}
                 </span>
               </p>
 
-              <div className="mt-6 rounded-2xl bg-[#F8F7FC] p-4">
+              <div className="mt-6 rounded-[20px] bg-[#F8F7FC] p-5 ring-1 ring-purple-100/70">
                 <div className="flex items-end justify-between gap-3">
                   <div>
-                    <p className="text-xs font-semibold text-gray-400">
+                    <p className="text-sm font-semibold text-gray-400">
                       Total raised
                     </p>
-                    <p className="mt-1 font-['Bricolage_Grotesque'] text-2xl font-extrabold text-purple-700">
-                      {formatCurrency(raised, fundraising.currency)}
+                    <p className="mt-1.5 font-['Bricolage_Grotesque'] text-[28px] leading-none font-extrabold text-purple-700">
+                      {formatCurrency(animatedRaised, fundraising.currency)}
                     </p>
                   </div>
-
                   <div className="text-right">
-                    <p className="text-xs font-semibold text-gray-400">
+                    <p className="text-sm font-semibold text-gray-400">
                       Fundraising goal
                     </p>
-                    <p className="mt-1 text-sm font-bold text-[#190D2E]">
+                    <p className="mt-1.5 text-base font-bold text-[#190D2E]">
                       {formatCurrency(target, fundraising.currency)}
                     </p>
                   </div>
                 </div>
 
-                <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-purple-100">
+                <div className="relative mt-5 h-3 overflow-hidden rounded-full bg-purple-100">
                   <div
-                    className="h-full rounded-full bg-linear-to-r from-purple-700 to-purple-400 transition-all"
+                    className="relative h-full rounded-full bg-linear-to-r from-purple-700 to-purple-400 transition-all duration-700"
                     style={{ width: `${progressWidth}%` }}
-                  />
+                  >
+                    <span className="progress-shimmer absolute inset-y-0 w-1/2 bg-white/40 blur-sm" />
+                  </div>
                 </div>
 
-                <div className="mt-3 flex items-center justify-between text-xs text-gray-400">
-                  <span>{progressWidth.toFixed(1)}% raised</span>
-                  <span className="inline-flex items-center gap-1">
-                    <FiUsers size={13} />
+                <div className="mt-3.5 flex items-center justify-between text-sm text-gray-500">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-purple-700">
+                    <FiTrendingUp size={15} />
+                    {progressWidth.toFixed(1)}% raised
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <FiUsers size={15} />
                     {fundraising.contributor_count} contributors
                   </span>
                 </div>
+                <p className="mt-3 text-sm text-gray-500">
+                  <span className="font-bold text-[#190D2E]">
+                    {formatCurrency(remaining, fundraising.currency)}
+                  </span>{" "}
+                  remaining to reach the goal.
+                </p>
               </div>
 
               <div className="mt-5 flex items-start gap-3 rounded-2xl border border-purple-100 bg-purple-50/60 p-4">
                 <FiShield
                   className="mt-0.5 shrink-0 text-purple-700"
-                  size={18}
+                  size={20}
                 />
-                <p className="text-xs leading-5 text-gray-600">
+                <p className="text-sm leading-6 text-gray-600">
                   Your contribution will be processed securely through Paystack.
                   Your payment details are handled by the payment provider.
                 </p>
@@ -368,42 +506,42 @@ export default function CampaignContributionPage() {
           </section>
 
           {/* Contribution form */}
-          <section className="rounded-[28px] bg-white p-5 shadow-sm ring-1 ring-purple-100 sm:p-7">
+          <section className="rounded-[28px] bg-white p-6 shadow-sm ring-1 ring-purple-100 sm:p-8">
             <div>
-              <p className="text-xs font-bold tracking-[0.14em] text-purple-600 uppercase">
+              <p className="text-sm font-bold tracking-[0.14em] text-purple-600 uppercase">
                 Make a difference
               </p>
-              <h2 className="mt-2 font-['Bricolage_Grotesque'] text-2xl font-extrabold sm:text-3xl">
+              <h2 className="mt-2.5 font-['Bricolage_Grotesque'] text-[30px] leading-tight font-extrabold sm:text-[34px]">
                 Support this campaign
               </h2>
-              <p className="mt-2 text-sm leading-6 text-gray-500">
+              <p className="mt-2.5 text-base leading-7 text-gray-500">
                 Every contribution brings this campaign closer to its goal.
               </p>
             </div>
 
             {!canContribute ? (
-              <div className="mt-7 rounded-2xl border border-amber-200 bg-amber-50 p-5">
-                <p className="font-bold text-amber-900">
+              <div className="mt-8 rounded-2xl border border-amber-200 bg-amber-50 p-6">
+                <p className="text-lg font-bold text-amber-900">
                   Contributions are currently unavailable.
                 </p>
-                <p className="mt-1 text-sm leading-6 text-amber-800">
+                <p className="mt-2 text-base leading-7 text-amber-800">
                   {campaign.message ||
                     "This campaign is not currently accepting contributions."}
                 </p>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} className="mt-7 space-y-5">
+              <form onSubmit={handleSubmit} className="mt-8 space-y-6">
                 {/* Amount */}
                 <div>
                   <label
                     htmlFor="contribution-amount"
-                    className="mb-2 block text-sm font-bold text-[#190D2E]"
+                    className="mb-2.5 block text-base font-bold text-[#190D2E]"
                   >
                     Contribution amount
                   </label>
 
-                  <div className="flex items-center overflow-hidden rounded-2xl border border-purple-200 bg-[#F8F7FC] transition focus-within:border-purple-500 focus-within:bg-white">
-                    <span className="border-r border-purple-100 px-4 py-4 text-sm font-bold text-purple-700">
+                  <div className="flex items-center overflow-hidden rounded-2xl border border-purple-200 bg-[#F8F7FC] transition focus-within:border-purple-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-purple-100">
+                    <span className="border-r border-purple-100 px-5 py-5 text-base font-bold text-purple-700">
                       {fundraising.currency}
                     </span>
                     <input
@@ -416,8 +554,28 @@ export default function CampaignContributionPage() {
                       value={amount}
                       onChange={(event) => setAmount(event.target.value)}
                       placeholder="Enter amount"
-                      className="min-w-0 flex-1 bg-transparent px-4 py-4 text-lg font-bold text-[#190D2E] outline-none placeholder:text-gray-400"
+                      className="min-w-0 flex-1 bg-transparent px-5 py-5 text-[26px] font-extrabold text-[#190D2E] outline-none placeholder:text-[18px] placeholder:font-semibold placeholder:text-gray-400"
                     />
+                  </div>
+
+                  <div className="mt-3.5 grid grid-cols-3 gap-2.5">
+                    {QUICK_AMOUNTS.map((value) => {
+                      const active = amount === String(value);
+                      return (
+                        <button
+                          key={value}
+                          type="button"
+                          onClick={() => setAmount(String(value))}
+                          className={`rounded-xl px-2 py-3 text-sm font-bold transition active:scale-[0.98] ${
+                            active
+                              ? "bg-purple-700 text-white shadow-md shadow-purple-600/25"
+                              : "bg-purple-50 text-purple-700 ring-1 ring-purple-100 hover:bg-purple-100"
+                          }`}
+                        >
+                          {formatCurrency(value, fundraising.currency)}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -425,7 +583,7 @@ export default function CampaignContributionPage() {
                 <div>
                   <label
                     htmlFor="donor-name"
-                    className="mb-2 block text-sm font-bold text-[#190D2E]"
+                    className="mb-2.5 block text-base font-bold text-[#190D2E]"
                   >
                     Your name
                   </label>
@@ -438,7 +596,7 @@ export default function CampaignContributionPage() {
                     value={donorName}
                     onChange={(event) => setDonorName(event.target.value)}
                     placeholder="Enter your full name"
-                    className="w-full rounded-2xl border border-purple-200 bg-[#F8F7FC] px-4 py-4 text-sm text-[#190D2E] outline-none transition placeholder:text-gray-400 focus:border-purple-500 focus:bg-white"
+                    className="w-full rounded-2xl border border-purple-200 bg-[#F8F7FC] px-5 py-4.5 text-base text-[#190D2E] outline-none transition placeholder:text-gray-400 focus:border-purple-500 focus:bg-white focus:ring-2 focus:ring-purple-100"
                   />
                 </div>
 
@@ -446,7 +604,7 @@ export default function CampaignContributionPage() {
                 <div>
                   <label
                     htmlFor="donor-email"
-                    className="mb-2 block text-sm font-bold text-[#190D2E]"
+                    className="mb-2.5 block text-base font-bold text-[#190D2E]"
                   >
                     Email address
                   </label>
@@ -459,9 +617,9 @@ export default function CampaignContributionPage() {
                     value={donorEmail}
                     onChange={(event) => setDonorEmail(event.target.value)}
                     placeholder="you@example.com"
-                    className="w-full rounded-2xl border border-purple-200 bg-[#F8F7FC] px-4 py-4 text-sm text-[#190D2E] outline-none transition placeholder:text-gray-400 focus:border-purple-500 focus:bg-white"
+                    className="w-full rounded-2xl border border-purple-200 bg-[#F8F7FC] px-5 py-4.5 text-base text-[#190D2E] outline-none transition placeholder:text-gray-400 focus:border-purple-500 focus:bg-white focus:ring-2 focus:ring-purple-100"
                   />
-                  <p className="mt-2 text-xs leading-5 text-gray-400">
+                  <p className="mt-2.5 text-sm leading-6 text-gray-400">
                     Your email is used for payment processing and will not be
                     displayed publicly.
                   </p>
@@ -471,7 +629,7 @@ export default function CampaignContributionPage() {
                 <div>
                   <label
                     htmlFor="contribution-message"
-                    className="mb-2 block text-sm font-bold text-[#190D2E]"
+                    className="mb-2.5 block text-base font-bold text-[#190D2E]"
                   >
                     Message{" "}
                     <span className="font-normal text-gray-400">
@@ -485,16 +643,16 @@ export default function CampaignContributionPage() {
                     value={message}
                     onChange={(event) => setMessage(event.target.value)}
                     placeholder="Leave a message of encouragement..."
-                    className="w-full resize-none rounded-2xl border border-purple-200 bg-[#F8F7FC] px-4 py-4 text-sm leading-6 text-[#190D2E] outline-none transition placeholder:text-gray-400 focus:border-purple-500 focus:bg-white"
+                    className="w-full resize-none rounded-2xl border border-purple-200 bg-[#F8F7FC] px-5 py-4.5 text-base leading-7 text-[#190D2E] outline-none transition placeholder:text-gray-400 focus:border-purple-500 focus:bg-white focus:ring-2 focus:ring-purple-100"
                   />
-                  <p className="mt-1 text-right text-xs text-gray-400">
+                  <p className="mt-1.5 text-right text-sm text-gray-400">
                     {message.length}/1000
                   </p>
                 </div>
 
-                {/* Public / private contribution */}
+                {/* Visibility */}
                 <div>
-                  <p className="mb-3 text-sm font-bold text-[#190D2E]">
+                  <p className="mb-3.5 text-base font-bold text-[#190D2E]">
                     Contribution visibility
                   </p>
 
@@ -503,24 +661,24 @@ export default function CampaignContributionPage() {
                       type="button"
                       onClick={() => setIsAnonymous(false)}
                       aria-pressed={!isAnonymous}
-                      className={`rounded-2xl border p-4 text-left transition ${
+                      className={`rounded-2xl border p-5 text-left transition ${
                         !isAnonymous
                           ? "border-purple-500 bg-purple-50 ring-1 ring-purple-500"
                           : "border-purple-100 bg-white hover:bg-purple-50/50"
                       }`}
                     >
                       <span className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-bold text-[#190D2E]">
+                        <span className="text-base font-bold text-[#190D2E]">
                           Public
                         </span>
                         {!isAnonymous && (
                           <FiCheckCircle
                             className="text-purple-700"
-                            size={18}
+                            size={20}
                           />
                         )}
                       </span>
-                      <span className="mt-2 block text-xs leading-5 text-gray-500">
+                      <span className="mt-2.5 block text-sm leading-6 text-gray-500">
                         Your name and contribution amount can appear on the
                         campaign&apos;s contributor list.
                       </span>
@@ -530,24 +688,24 @@ export default function CampaignContributionPage() {
                       type="button"
                       onClick={() => setIsAnonymous(true)}
                       aria-pressed={isAnonymous}
-                      className={`rounded-2xl border p-4 text-left transition ${
+                      className={`rounded-2xl border p-5 text-left transition ${
                         isAnonymous
                           ? "border-purple-500 bg-purple-50 ring-1 ring-purple-500"
                           : "border-purple-100 bg-white hover:bg-purple-50/50"
                       }`}
                     >
                       <span className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-bold text-[#190D2E]">
+                        <span className="text-base font-bold text-[#190D2E]">
                           Private
                         </span>
                         {isAnonymous && (
                           <FiCheckCircle
                             className="text-purple-700"
-                            size={18}
+                            size={20}
                           />
                         )}
                       </span>
-                      <span className="mt-2 block text-xs leading-5 text-gray-500">
+                      <span className="mt-2.5 block text-sm leading-6 text-gray-500">
                         Your name and contribution will not appear publicly.
                       </span>
                     </button>
@@ -557,7 +715,7 @@ export default function CampaignContributionPage() {
                 {formError && (
                   <div
                     role="alert"
-                    className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-700"
+                    className="rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-base leading-7 text-red-700"
                   >
                     {formError}
                   </div>
@@ -566,8 +724,9 @@ export default function CampaignContributionPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="flex w-full items-center justify-center gap-3 rounded-2xl bg-linear-to-r from-[#6D28D9] to-[#A78BFA] px-6 py-5 text-base font-extrabold text-white shadow-[0_18px_36px_-14px_rgba(109,40,217,0.55)] transition hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+                  className="contribute-breathe relative flex w-full items-center justify-center gap-3 overflow-hidden rounded-2xl bg-linear-to-r from-[#6D28D9] to-[#A78BFA] px-6 py-5 text-lg font-extrabold text-white transition hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 disabled:animate-none"
                 >
+                  <span className="contribute-shine pointer-events-none absolute inset-y-0 w-1/3 bg-linear-to-r from-transparent via-white/30 to-transparent" />
                   {submitting ? (
                     <>
                       <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
@@ -575,14 +734,15 @@ export default function CampaignContributionPage() {
                     </>
                   ) : (
                     <>
-                      <FiHeart size={19} />
+                      <FiZap size={20} />
                       Continue to payment
+                      <FiArrowRight size={19} />
                     </>
                   )}
                 </button>
 
-                <div className="flex items-center justify-center gap-2 text-xs text-gray-400">
-                  <FiLock size={13} />
+                <div className="flex items-center justify-center gap-2 text-sm text-gray-400">
+                  <FiLock size={14} />
                   Secure payment powered by Paystack
                 </div>
               </form>
