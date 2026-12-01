@@ -295,7 +295,7 @@ export default function PublicCampaignPage() {
   const orgName = current.organisation?.name || "Campaign organiser";
   const orgHref = `/organisations/${slugifyOrg(orgName)}`;
   // Change this one line if your amount page lives elsewhere
-  const contributeHref = `/campaigns/${slug}/contribute`;
+  const contributeHref = `/campaign/${slug}/contribute`;
   const remaining = Math.max(target - raised, 0);
   const canContribute = campaign.can_receive_contributions;
   const unavailableMsg =
