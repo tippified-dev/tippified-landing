@@ -2,9 +2,11 @@
 
 import CampaignNotActivePage from "@/app/CampaignNotActivePage";
 import Image from "next/image";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
+  FiArrowRight,
   FiBookOpen,
   FiCalendar,
   FiChevronDown,
@@ -292,7 +294,13 @@ export default function PublicCampaignPage() {
   const contributions = campaign.recent_contributions || [];
   const orgName = current.organisation?.name || "Campaign organiser";
   const orgHref = `/organisations/${slugifyOrg(orgName)}`;
+  // Change this one line if your amount page lives elsewhere
+  const contributeHref = `/campaigns/${slug}/contribute`;
   const remaining = Math.max(target - raised, 0);
+  const canContribute = campaign.can_receive_contributions;
+  const unavailableMsg =
+    campaign.message ||
+    "Contributions are currently unavailable for this campaign.";
 
   const submitComment = () => {
     const text = commentText.trim();
@@ -326,16 +334,44 @@ to { transform: translateX(220%) }
 0%, 100% { transform: scale(1); opacity: 1 }
 50% { transform: scale(1.5); opacity: 0.5 }
 }
+@keyframes breathe {
+0%, 100% {
+transform: scale(1);
+box-shadow: 0 18px 36px -12px rgba(109,40,217,0.65), 0 0 0 0 rgba(109,40,217,0.35);
+}
+50% {
+transform: scale(1.035);
+box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0);
+}
+}
+@keyframes breatheRing {
+0% { transform: scale(1); opacity: 0.55 }
+100% { transform: scale(1.28); opacity: 0 }
+}
+@keyframes shineSweep {
+0% { transform: translateX(-140%) skewX(-18deg) }
+55%, 100% { transform: translateX(240%) skewX(-18deg) }
+}
+@keyframes arrowNudge {
+0%, 100% { transform: translateX(0) }
+50% { transform: translateX(4px) }
+}
 .modal-backdrop { animation: fadeIn 0.25s ease both }
 .modal-panel { animation: modalIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) both }
 .progress-shimmer { animation: shimmer 2.2s ease-in-out infinite }
 .live-dot { animation: pulseDot 1.6s ease-in-out infinite }
+.contribute-breathe { animation: breathe 2.4s ease-in-out infinite }
+.contribute-ring { animation: breatheRing 2.4s ease-out infinite }
+.contribute-shine { animation: shineSweep 2.8s ease-in-out infinite }
+.contribute-arrow { animation: arrowNudge 1.8s ease-in-out infinite }
+@media (prefers-reduced-motion: reduce) {
+.contribute-breathe, .contribute-ring, .contribute-shine, .contribute-arrow { animation: none }
+}
 `}</style>
 
-      {/* Decorative glow */}
       <div className="pointer-events-none absolute -top-24 left-1/2 h-72 w-180 -translate-x-1/2 rounded-full bg-purple-200/40 blur-3xl" />
 
-      {/* 1 - STICKY LIVE TOTAL - always visible */}
+      {/* 1 - STICKY LIVE TOTAL */}
       <div className="sticky top-0 z-50 border-b border-purple-100/80 bg-white/85 backdrop-blur-xl">
         <div className="mx-auto flex max-w-215 items-center justify-between gap-4 px-5 py-3 sm:px-6">
           <div className="min-w-0">
@@ -368,8 +404,8 @@ to { transform: translateX(220%) }
         </div>
       </div>
 
-      <div className="relative mx-auto max-w-215 px-5 pt-6 pb-14 sm:px-6">
-        {/* 2 - CURRENT DATE - date only */}
+      <div className="relative mx-auto max-w-215 px-5 pt-6 pb-32 sm:px-6">
+        {/* 2 - CURRENT DATE */}
         <div className="flex items-center justify-center">
           <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-[13px] font-semibold text-gray-600 shadow-sm ring-1 ring-purple-100">
             <FiCalendar className="text-purple-600" size={15} />
@@ -446,12 +482,53 @@ to { transform: translateX(220%) }
           </div>
         </div>
 
+        {/* CONTRIBUTE - HERO BREATHING BUTTON */}
+        <div className="relative mt-5">
+          {canContribute ? (
+            <Link
+              href={contributeHref}
+              className="contribute-breathe group relative flex w-full items-center gap-3 overflow-hidden rounded-[22px] bg-linear-to-r from-[#6D28D9] via-purple-600 to-[#A78BFA] px-5 py-4 text-white"
+            >
+              <span className="contribute-shine pointer-events-none absolute inset-y-0 w-1/3 bg-linear-to-r from-transparent via-white/30 to-transparent" />
+              <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/20 backdrop-blur">
+                <FiZap size={19} />
+              </span>
+              <span className="relative min-w-0 flex-1 text-left">
+                <span className="block font-['Bricolage_Grotesque'] text-[19px] leading-tight font-extrabold">
+                  Contribute Now
+                </span>
+                <span className="mt-0.5 block text-[13px] text-white/80">
+                  Tap to choose your amount
+                </span>
+              </span>
+              <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-purple-700">
+                <FiArrowRight size={17} className="contribute-arrow" />
+              </span>
+            </Link>
+          ) : (
+            <div className="w-full rounded-[22px] bg-purple-100/70 px-5 py-4 text-center ring-1 ring-purple-100">
+              <p className="text-sm font-bold text-purple-700">
+                Contributions paused
+              </p>
+              <p className="mt-1 text-xs leading-5 text-gray-500">
+                {unavailableMsg}
+              </p>
+            </div>
+          )}
+          {/* Expanding ring behind the button */}
+          {canContribute && (
+            <span
+              aria-hidden
+              className="contribute-ring pointer-events-none absolute inset-0 rounded-[22px] ring-2 ring-purple-500"
+            />
+          )}
+        </div>
+
         {/* 5 - TITLE + ABOUT + ORGANIZER */}
         <div className="mt-7">
           <h1 className="font-['Bricolage_Grotesque'] text-[30px] leading-[1.12] font-extrabold tracking-tight sm:text-[38px]">
             {current.name}
           </h1>
-
           <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-stretch">
             <button
               type="button"
@@ -469,7 +546,6 @@ to { transform: translateX(220%) }
                 View story
               </span>
             </button>
-
             <a
               href={orgHref}
               className="group flex flex-1 items-center gap-3 rounded-2xl bg-linear-to-br from-[#6D28D9] to-[#A78BFA] p-4 text-white shadow-[0_18px_36px_-16px_rgba(109,40,217,0.7)] transition hover:brightness-105 active:scale-[0.99]"
@@ -514,7 +590,7 @@ to { transform: translateX(220%) }
           </span>
         </button>
 
-        {/* 7 - CONTRIBUTORS SPOT */}
+        {/* 7 - CONTRIBUTORS */}
         <section className="mt-8 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-purple-100 sm:p-6">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
@@ -532,7 +608,6 @@ to { transform: translateX(220%) }
           <p className="mt-2 text-sm text-gray-500">
             Live support from people backing this campaign.
           </p>
-
           {contributions.length > 0 ? (
             <div className="mt-5 divide-y divide-purple-50">
               {contributions.map((c) => (
@@ -584,7 +659,6 @@ to { transform: translateX(220%) }
               {comments.length}
             </span>
           </div>
-
           <div className="mt-5 space-y-4">
             {comments.length === 0 && (
               <p className="rounded-2xl bg-purple-50/60 px-4 py-4 text-center text-sm text-gray-500">
@@ -610,7 +684,6 @@ to { transform: translateX(220%) }
               </div>
             ))}
           </div>
-
           <form
             className="mt-6 border-t border-purple-100 pt-5"
             onSubmit={(e) => {
@@ -659,7 +732,36 @@ to { transform: translateX(220%) }
         </div>
       </div>
 
-      {/* ABOUT MODAL - animated collapse */}
+      {/* STICKY BOTTOM CONTRIBUTE - always in reach */}
+      <div className="fixed inset-x-0 bottom-0 z-50 border-t border-purple-100 bg-white/88 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl">
+        <div className="mx-auto flex max-w-215 items-center justify-between gap-3 px-5 py-3 sm:px-6">
+          <div className="min-w-0">
+            <p className="truncate text-[13px] font-bold text-[#190D2E]">
+              Support this campaign
+            </p>
+            <p className="truncate text-xs text-gray-500">
+              {formatCurrency(remaining, fund.currency)} to go
+            </p>
+          </div>
+          {canContribute ? (
+            <Link
+              href={contributeHref}
+              className="contribute-breathe relative flex shrink-0 items-center gap-2 overflow-hidden rounded-full bg-linear-to-r from-[#6D28D9] to-[#A78BFA] px-5 py-3 text-sm font-bold text-white"
+            >
+              <span className="contribute-shine pointer-events-none absolute inset-y-0 w-1/3 bg-linear-to-r from-transparent via-white/30 to-transparent" />
+              <FiZap size={15} />
+              Contribute
+              <FiArrowRight size={15} className="contribute-arrow" />
+            </Link>
+          ) : (
+            <span className="shrink-0 rounded-full bg-purple-100 px-4 py-2.5 text-xs font-bold text-purple-700">
+              Paused
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* ABOUT MODAL */}
       {aboutOpen && (
         <div
           className="modal-backdrop fixed inset-0 z-100 flex items-end justify-center bg-[#190D2E]/45 p-0 backdrop-blur-sm sm:items-center sm:p-5"
@@ -773,7 +875,6 @@ to { transform: translateX(220%) }
                 <FiX size={18} />
               </button>
             </div>
-
             {gallery.length > 0 ? (
               <div className="max-h-[72vh] overflow-y-auto px-5 py-5 sm:px-6">
                 <div className="relative aspect-16/10 w-full overflow-hidden rounded-[20px] bg-purple-50 ring-1 ring-purple-100">
