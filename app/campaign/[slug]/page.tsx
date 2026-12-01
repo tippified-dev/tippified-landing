@@ -2,18 +2,22 @@
 
 import CampaignNotActivePage from "@/app/CampaignNotActivePage";
 import Image from "next/image";
-import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  FiArrowLeft,
+  FiBookOpen,
   FiCalendar,
-  FiClock,
-  FiHeart,
+  FiChevronDown,
+  FiExternalLink,
+  FiFileText,
   FiImage,
-  FiMapPin,
+  FiMessageCircle,
+  FiSend,
   FiShield,
+  FiTrendingUp,
   FiUsers,
+  FiX,
+  FiZap,
 } from "react-icons/fi";
 
 const API_BASE_URL = "https://api.tippified.com";
@@ -31,6 +35,13 @@ interface CampaignContribution {
   amount: string;
   currency: string;
   contributed_at: string | null;
+}
+
+interface CampaignComment {
+  id: string;
+  name: string;
+  text: string;
+  createdAt: string;
 }
 
 interface CampaignResponse {
@@ -69,45 +80,69 @@ interface CampaignResponse {
 }
 
 function formatCurrency(amount: string | number, currency: string): string {
-  const numericAmount = Number(amount);
-  if (!Number.isFinite(numericAmount)) {
-    return `${currency} 0`;
-  }
+  const n = Number(amount);
+  if (!Number.isFinite(n)) return `${currency} 0`;
   try {
     return new Intl.NumberFormat("en-NG", {
       style: "currency",
       currency,
       maximumFractionDigits: 2,
-    }).format(numericAmount);
+    }).format(n);
   } catch {
-    return `${currency} ${numericAmount.toLocaleString("en-NG")}`;
+    return `${currency} ${n.toLocaleString("en-NG")}`;
   }
 }
 
 function formatDate(date: string | null): string {
   if (!date) return "Date unavailable";
-  const parsedDate = new Date(date);
-  if (Number.isNaN(parsedDate.getTime())) return "Date unavailable";
-  return new Intl.DateTimeFormat("en", {
+  const d = new Date(date);
+  if (Number.isNaN(d.getTime())) return "Date unavailable";
+  return new Intl.DateTimeFormat("en-NG", {
+    weekday: "short",
     day: "numeric",
     month: "short",
     year: "numeric",
     timeZone: "UTC",
-  }).format(parsedDate);
+  }).format(d);
 }
 
-function formatDateTime(date: string | null): string {
-  if (!date) return "Recently";
-  const parsedDate = new Date(date);
-  if (Number.isNaN(parsedDate.getTime())) return "Recently";
-  return new Intl.DateTimeFormat("en", {
+function formatToday(): string {
+  return new Intl.DateTimeFormat("en-NG", {
+    weekday: "long",
     day: "numeric",
-    month: "short",
+    month: "long",
     year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone: "UTC",
-  }).format(parsedDate);
+  }).format(new Date());
+}
+
+function slugifyOrg(name: string): string {
+  return name
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+function useAnimatedNumber(target: number): number {
+  const [display, setDisplay] = useState(target);
+  const prev = useRef(target);
+  useEffect(() => {
+    const from = prev.current;
+    if (from === target) return;
+    let raf = 0;
+    const start = performance.now();
+    const duration = 900;
+    const tick = (now: number) => {
+      const p = Math.min((now - start) / duration, 1);
+      const eased = 1 - Math.pow(1 - p, 3);
+      setDisplay(from + (target - from) * eased);
+      if (p < 1) raf = requestAnimationFrame(tick);
+      else prev.current = target;
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [target]);
+  return display;
 }
 
 export default function PublicCampaignPage() {
@@ -116,49 +151,93 @@ export default function PublicCampaignPage() {
   const [campaign, setCampaign] = useState<CampaignResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const [aboutCollapsed, setAboutCollapsed] = useState(false);
+  const [docsOpen, setDocsOpen] = useState(false);
+  const [selectedDoc, setSelectedDoc] = useState(0);
+  const [comments, setComments] = useState<CampaignComment[]>([]);
+  const [commentName, setCommentName] = useState("");
+  const [commentText, setCommentText] = useState("");
+  const [bump, setBump] = useState(false);
+
+  const targetRaised = campaign ? Number(campaign.fundraising.total_raised) : 0;
+  const animatedRaised = useAnimatedNumber(targetRaised);
+  const firstLoad = useRef(true);
+
+  useEffect(() => {
+    if (firstLoad.current) {
+      firstLoad.current = false;
+      return;
+    }
+    setBump(true);
+    const t = setTimeout(() => setBump(false), 700);
+    return () => clearTimeout(t);
+  }, [targetRaised]);
 
   useEffect(() => {
     const controller = new AbortController();
-    const fetchCampaign = async () => {
+    const fetchCampaign = async (silent = false) => {
       try {
-        setLoading(true);
-        setError("");
-        const response = await fetch(
+        if (!silent) {
+          setLoading(true);
+          setError("");
+        }
+        const res = await fetch(
           `${API_BASE_URL}/api/crowdfunding/public/campaigns/${encodeURIComponent(slug)}/`,
           { signal: controller.signal, cache: "no-store" },
         );
-        const data = (await response.json()) as CampaignResponse & {
+        const data = (await res.json()) as CampaignResponse & {
           detail?: string;
         };
-        if (!response.ok || !data.success) {
+        if (!res.ok || !data.success) {
           throw new Error(data.detail || "Unable to load this campaign.");
         }
         setCampaign(data);
       } catch (err) {
         if (err instanceof Error && err.name === "AbortError") return;
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Something went wrong while loading this campaign.",
-        );
+        if (!silent) {
+          setError(
+            err instanceof Error ? err.message : "Something went wrong.",
+          );
+        }
       } finally {
-        if (!controller.signal.aborted) setLoading(false);
+        if (!silent && !controller.signal.aborted) setLoading(false);
       }
     };
-    if (slug) fetchCampaign();
+    if (slug) {
+      fetchCampaign(false);
+      const interval = setInterval(() => fetchCampaign(true), 12000);
+      return () => {
+        clearInterval(interval);
+        controller.abort();
+      };
+    }
     return () => controller.abort();
   }, [slug]);
+
+  useEffect(() => {
+    const open = aboutOpen || docsOpen;
+    document.body.style.overflow = open ? "hidden" : "";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setAboutOpen(false);
+        setDocsOpen(false);
+      }
+    };
+    if (open) window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = "";
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [aboutOpen, docsOpen]);
 
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#F8F7FC] px-5">
-        <div className="w-full max-w-sm rounded-3xl bg-white/80 p-8 text-center shadow-[0_20px_60px_-20px_rgba(109,40,217,0.25)] ring-1 ring-purple-100 backdrop-blur-xl">
+        <div className="w-full max-w-sm rounded-[28px] bg-white p-8 text-center shadow-sm ring-1 ring-purple-100">
           <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-purple-100 border-t-purple-600" />
           <p className="mt-4 text-sm font-semibold text-purple-700">
-            Loading campaign...
-          </p>
-          <p className="mt-1 text-xs text-gray-400">
-            Just a moment, getting the details ready.
+            Loading live campaign...
           </p>
         </div>
       </div>
@@ -168,36 +247,32 @@ export default function PublicCampaignPage() {
   if (error || !campaign) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#F8F7FC] px-5">
-        <div className="max-w-md rounded-3xl bg-white p-8 text-center shadow-sm ring-1 ring-purple-100">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-purple-50 text-purple-600">
-            <FiHeart size={22} />
-          </div>
-          <h1 className="mt-4 font-['Bricolage_Grotesque'] text-xl font-bold text-[#190D2E]">
+        <div className="max-w-md rounded-[28px] bg-white p-8 text-center shadow-sm ring-1 ring-purple-100">
+          <h1 className="font-['Bricolage_Grotesque'] text-xl font-bold text-[#190D2E]">
             Campaign unavailable
           </h1>
           <p className="mt-2 text-sm leading-6 text-gray-500">
             {error || "Campaign not found."}
           </p>
-          <Link
-            href="/"
-            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-purple-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-purple-800"
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="mt-6 rounded-xl bg-purple-700 px-5 py-3 text-sm font-semibold text-white"
           >
-            <FiArrowLeft />
-            Back to Tippified
-          </Link>
+            Try again
+          </button>
         </div>
       </div>
     );
   }
 
-  const currentCampaign = campaign.campaign;
-  const fundraising = campaign.fundraising;
+  const current = campaign.campaign;
+  const fund = campaign.fundraising;
 
-  if (currentCampaign.status === "approved") {
-    return <CampaignNotActivePage campaign={currentCampaign} />;
+  if (current.status === "approved") {
+    return <CampaignNotActivePage campaign={current} />;
   }
-
-  if (currentCampaign.status !== "active") {
+  if (current.status !== "active") {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#F8F7FC] px-5">
         <p className="text-center text-sm text-gray-600">
@@ -207,419 +282,551 @@ export default function PublicCampaignPage() {
     );
   }
 
-  const raisedAmount = Number(fundraising.total_raised);
-  const targetAmount = Number(fundraising.target_amount);
-  const rawProgress = Number(fundraising.progress_percentage);
-  const progressPercentage = Number.isFinite(rawProgress)
-    ? Math.max(0, rawProgress)
-    : 0;
-  const progressBarWidth = Math.min(progressPercentage, 100);
-  const contributorCount = fundraising.contributor_count || 0;
+  const raised = Number(fund.total_raised);
+  const target = Number(fund.target_amount);
+  const raw = Number(fund.progress_percentage);
+  const progress = Number.isFinite(raw) ? Math.max(0, raw) : 0;
+  const barWidth = Math.min(progress, 100);
+  const count = fund.contributor_count || 0;
   const gallery = campaign.gallery || [];
-  const recentContributions = campaign.recent_contributions || [];
-  const organisationName =
-    currentCampaign.organisation?.name || "Campaign organiser";
-  const canReceiveContributions = campaign.can_receive_contributions;
-  const contributionUnavailableMessage =
-    campaign.message ||
-    "Contributions are currently unavailable for this campaign.";
+  const contributions = campaign.recent_contributions || [];
+  const orgName = current.organisation?.name || "Campaign organiser";
+  const orgHref = `/organisations/${slugifyOrg(orgName)}`;
+  const remaining = Math.max(target - raised, 0);
+
+  const submitComment = () => {
+    const text = commentText.trim();
+    if (!text) return;
+    const name = commentName.trim() || "Anonymous";
+    setComments((prev) => [
+      {
+        id: `${Date.now()}`,
+        name,
+        text,
+        createdAt: new Date().toISOString(),
+      },
+      ...prev,
+    ]);
+    setCommentText("");
+  };
 
   return (
-    <main className="min-h-screen bg-[#F8F7FC] text-[#190D2E]">
-      {/* Header */}
-      <header className="sticky top-0 z-40 border-b border-purple-100/70 bg-white/80 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 sm:px-8">
-          <Link
-            href="/"
-            className="font-['Fredoka'] text-2xl font-bold tracking-tight text-[#6D28D9]"
-          >
-            tippified
-          </Link>
-          <Link
-            href="/"
-            className="rounded-full bg-purple-50 px-4 py-2 text-sm font-medium text-purple-700 transition hover:bg-purple-100"
-          >
-            Back to Tippified
-          </Link>
+    <main className="relative min-h-screen overflow-x-clip bg-[#F8F7FC] text-[#190D2E]">
+      <style>{`
+@keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
+@keyframes modalIn {
+from { opacity: 0; transform: translateY(18px) scale(0.97) }
+to { opacity: 1; transform: translateY(0) scale(1) }
+}
+@keyframes shimmer {
+from { transform: translateX(-100%) }
+to { transform: translateX(220%) }
+}
+@keyframes pulseDot {
+0%, 100% { transform: scale(1); opacity: 1 }
+50% { transform: scale(1.5); opacity: 0.5 }
+}
+.modal-backdrop { animation: fadeIn 0.25s ease both }
+.modal-panel { animation: modalIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) both }
+.progress-shimmer { animation: shimmer 2.2s ease-in-out infinite }
+.live-dot { animation: pulseDot 1.6s ease-in-out infinite }
+`}</style>
+
+      {/* Decorative glow */}
+      <div className="pointer-events-none absolute -top-24 left-1/2 h-72 w-180 -translate-x-1/2 rounded-full bg-purple-200/40 blur-3xl" />
+
+      {/* 1 - STICKY LIVE TOTAL - always visible */}
+      <div className="sticky top-0 z-50 border-b border-purple-100/80 bg-white/85 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-215 items-center justify-between gap-4 px-5 py-3 sm:px-6">
+          <div className="min-w-0">
+            <p className="flex items-center gap-2 text-[11px] font-bold tracking-[0.14em] text-purple-600 uppercase">
+              <span className="relative flex h-2 w-2">
+                <span className="live-dot absolute h-full w-full rounded-full bg-purple-600" />
+                <span className="relative h-2 w-2 rounded-full bg-purple-700" />
+              </span>
+              Live total raised
+            </p>
+            <p
+              className={`mt-0.5 truncate font-['Bricolage_Grotesque'] text-[30px] leading-none font-extrabold tracking-tight transition-transform duration-300 sm:text-[38px] ${
+                bump ? "scale-[1.03]" : "scale-100"
+              }`}
+            >
+              <span className="bg-linear-to-r from-[#6D28D9] to-[#A78BFA] bg-clip-text text-transparent">
+                {formatCurrency(animatedRaised, fund.currency)}
+              </span>
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-col items-end gap-1.5">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-100 px-3 py-1.5 text-xs font-bold text-purple-700">
+              <FiZap size={13} />
+              LIVE
+            </span>
+            <span className="hidden text-[11px] font-medium text-gray-400 sm:block">
+              {count.toLocaleString("en-NG")} contributors
+            </span>
+          </div>
         </div>
-      </header>
+      </div>
 
-      <div className="mx-auto max-w-7xl px-5 py-6 sm:px-8 sm:py-8">
-        <Link
-          href="/"
-          className="mb-5 inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-2 text-sm font-medium text-gray-500 shadow-sm ring-1 ring-purple-100 transition hover:text-purple-700"
-        >
-          <FiArrowLeft />
-          Back
-        </Link>
+      <div className="relative mx-auto max-w-215 px-5 pt-6 pb-14 sm:px-6">
+        {/* 2 - CURRENT DATE - date only */}
+        <div className="flex items-center justify-center">
+          <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-[13px] font-semibold text-gray-600 shadow-sm ring-1 ring-purple-100">
+            <FiCalendar className="text-purple-600" size={15} />
+            {formatToday()}
+          </span>
+        </div>
 
-        <section className="overflow-hidden rounded-[28px] bg-white shadow-[0_24px_70px_-28px_rgba(109,40,217,0.28)] ring-1 ring-purple-100">
-          {/* Banner */}
-          <div className="relative isolate h-60 w-full overflow-hidden bg-linear-to-br from-purple-100 via-purple-50 to-[#EDE9FE] sm:h-85 lg:h-105">
-            {currentCampaign.banner_url ? (
+        {/* 3 - BANNER */}
+        <div className="relative mt-5 overflow-hidden rounded-[28px] bg-linear-to-br from-purple-100 via-purple-50 to-[#EDE9FE] shadow-[0_28px_70px_-28px_rgba(109,40,217,0.35)] ring-1 ring-purple-100">
+          <div className="relative aspect-video w-full sm:aspect-16/8">
+            {current.banner_url ? (
               <Image
-                src={currentCampaign.banner_url}
-                alt={currentCampaign.name}
+                src={current.banner_url}
+                alt={current.name}
                 fill
                 priority
-                sizes="100vw"
+                sizes="(max-width: 860px) 100vw, 860px"
                 className="object-cover"
               />
             ) : (
-              <div className="flex h-full items-center justify-center">
-                <div className="text-center">
-                  <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-[20px] bg-white/90 text-3xl text-purple-500 shadow-sm backdrop-blur">
-                    <FiHeart />
+              <div className="flex h-full flex-col items-center justify-center gap-3">
+                <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/90 text-purple-500 shadow-sm">
+                  <FiImage size={24} />
+                </span>
+                <p className="px-6 text-center text-sm font-semibold text-purple-700">
+                  {current.name}
+                </p>
+              </div>
+            )}
+          </div>
+          <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-[#190D2E]/45 via-[#6D28D9]/10 to-transparent" />
+          <div className="absolute bottom-4 left-4">
+            <span className="rounded-full bg-white/90 px-4 py-2 text-xs font-semibold text-purple-700 shadow-sm backdrop-blur">
+              {current.category || "Campaign"}
+            </span>
+          </div>
+        </div>
+
+        {/* 4 - PROGRESS MARKER */}
+        <div className="mt-5 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-purple-100 sm:p-6">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold tracking-wide text-gray-400 uppercase">
+                Progress
+              </p>
+              <p className="mt-1 flex items-center gap-2 font-['Bricolage_Grotesque'] text-2xl font-extrabold">
+                {progress.toFixed(1)}%
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-purple-100 text-purple-700">
+                  <FiTrendingUp size={14} />
+                </span>
+              </p>
+            </div>
+            <p className="text-right text-sm text-gray-500">
+              <span className="font-bold text-[#190D2E]">
+                {formatCurrency(remaining, fund.currency)}
+              </span>{" "}
+              remaining of{" "}
+              <span className="font-bold text-[#190D2E]">
+                {formatCurrency(target, fund.currency)}
+              </span>
+            </p>
+          </div>
+          <div className="relative mt-4 h-3 overflow-hidden rounded-full bg-purple-100">
+            <div
+              className="relative h-full rounded-full bg-linear-to-r from-purple-600 to-purple-400 transition-all duration-700"
+              style={{ width: `${barWidth}%` }}
+            >
+              <span className="progress-shimmer absolute inset-y-0 w-1/2 bg-white/40 blur-sm" />
+            </div>
+          </div>
+          <div className="mt-3 flex items-center justify-between text-xs text-gray-400">
+            <span>{count.toLocaleString("en-NG")} supporters</span>
+            <span>Goal {formatCurrency(target, fund.currency)}</span>
+          </div>
+        </div>
+
+        {/* 5 - TITLE + ABOUT + ORGANIZER */}
+        <div className="mt-7">
+          <h1 className="font-['Bricolage_Grotesque'] text-[30px] leading-[1.12] font-extrabold tracking-tight sm:text-[38px]">
+            {current.name}
+          </h1>
+
+          <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-stretch">
+            <button
+              type="button"
+              onClick={() => {
+                setAboutCollapsed(false);
+                setAboutOpen(true);
+              }}
+              className="flex flex-1 items-center justify-center gap-2.5 rounded-2xl bg-white px-5 py-4 text-sm font-bold text-purple-700 shadow-sm ring-1 ring-purple-200 transition hover:bg-purple-50 active:scale-[0.99]"
+            >
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-purple-100">
+                <FiBookOpen size={17} />
+              </span>
+              About Campaign
+              <span className="rounded-full bg-purple-100 px-2 py-0.5 text-[11px]">
+                View story
+              </span>
+            </button>
+
+            <a
+              href={orgHref}
+              className="group flex flex-1 items-center gap-3 rounded-2xl bg-linear-to-br from-[#6D28D9] to-[#A78BFA] p-4 text-white shadow-[0_18px_36px_-16px_rgba(109,40,217,0.7)] transition hover:brightness-105 active:scale-[0.99]"
+            >
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/20 text-lg font-extrabold backdrop-blur">
+                {orgName.charAt(0).toUpperCase()}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[11px] font-bold tracking-[0.12em] text-white/75 uppercase">
+                  Campaign Organizer
+                </span>
+                <span className="mt-0.5 block truncate text-[15px] font-bold">
+                  {orgName}
+                </span>
+              </span>
+              <FiExternalLink
+                size={17}
+                className="shrink-0 text-white/80 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+              />
+            </a>
+          </div>
+        </div>
+
+        {/* 6 - VIEW DOCUMENT */}
+        <button
+          type="button"
+          onClick={() => {
+            setSelectedDoc(0);
+            setDocsOpen(true);
+          }}
+          className="mt-4 flex w-full items-center justify-center gap-2.5 rounded-2xl bg-white px-5 py-4 text-sm font-bold text-[#190D2E] shadow-sm ring-1 ring-purple-100 transition hover:bg-purple-50/70 active:scale-[0.99]"
+        >
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-purple-100 text-purple-700">
+            <FiFileText size={17} />
+          </span>
+          View Document
+          <span className="rounded-full bg-[#190D2E] px-2.5 py-1 text-[11px] font-bold text-white">
+            {gallery.length}
+          </span>
+          <span className="text-xs font-medium text-gray-400">
+            {gallery.length === 1 ? "file" : "files"}
+          </span>
+        </button>
+
+        {/* 7 - CONTRIBUTORS SPOT */}
+        <section className="mt-8 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-purple-100 sm:p-6">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-purple-100 text-purple-700">
+                <FiUsers size={17} />
+              </span>
+              <h2 className="font-['Bricolage_Grotesque'] text-lg font-bold">
+                Contributors
+              </h2>
+            </div>
+            <span className="rounded-full bg-purple-50 px-3 py-1 text-xs font-bold text-purple-700">
+              {contributions.length} recent
+            </span>
+          </div>
+          <p className="mt-2 text-sm text-gray-500">
+            Live support from people backing this campaign.
+          </p>
+
+          {contributions.length > 0 ? (
+            <div className="mt-5 divide-y divide-purple-50">
+              {contributions.map((c) => (
+                <div
+                  key={c.id}
+                  className="flex items-center justify-between gap-3 py-4 first:pt-0 last:pb-0"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-purple-600 to-purple-400 text-sm font-bold text-white">
+                      {c.donor_name.charAt(0).toUpperCase()}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-[#190D2E]">
+                        {c.donor_name}
+                      </p>
+                      <p className="mt-0.5 text-xs text-gray-400">
+                        {formatDate(c.contributed_at)}
+                      </p>
+                    </div>
                   </div>
-                  <p className="mt-4 text-sm font-semibold text-purple-700">
-                    {currentCampaign.name}
+                  <span className="shrink-0 rounded-full bg-purple-50 px-3.5 py-2 text-sm font-extrabold text-purple-700">
+                    {formatCurrency(c.amount, c.currency)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="mt-5 rounded-2xl border border-dashed border-purple-200 bg-purple-50/40 px-5 py-8 text-center">
+              <p className="font-semibold text-gray-600">
+                No contributions yet
+              </p>
+              <p className="mt-1 text-sm text-gray-400">
+                Be the first to appear on this live wall.
+              </p>
+            </div>
+          )}
+        </section>
+
+        {/* 8 - COMMENTS */}
+        <section className="mt-5 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-purple-100 sm:p-6">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-purple-100 text-purple-700">
+              <FiMessageCircle size={17} />
+            </span>
+            <h2 className="font-['Bricolage_Grotesque'] text-lg font-bold">
+              Comments
+            </h2>
+            <span className="rounded-full bg-purple-50 px-2.5 py-1 text-xs font-bold text-purple-700">
+              {comments.length}
+            </span>
+          </div>
+
+          <div className="mt-5 space-y-4">
+            {comments.length === 0 && (
+              <p className="rounded-2xl bg-purple-50/60 px-4 py-4 text-center text-sm text-gray-500">
+                No comments yet. Share some encouragement for this campaign.
+              </p>
+            )}
+            {comments.map((cm) => (
+              <div key={cm.id} className="flex gap-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-purple-100 text-sm font-bold text-purple-700">
+                  {cm.name.charAt(0).toUpperCase()}
+                </span>
+                <div className="min-w-0 flex-1 rounded-2xl rounded-tl-md bg-[#F8F7FC] px-4 py-3 ring-1 ring-purple-100/70">
+                  <p className="flex flex-wrap items-center gap-2 text-sm">
+                    <span className="font-bold text-[#190D2E]">{cm.name}</span>
+                    <span className="text-xs text-gray-400">
+                      {formatDate(cm.createdAt)}
+                    </span>
+                  </p>
+                  <p className="mt-1 text-sm leading-6 whitespace-pre-line text-gray-600">
+                    {cm.text}
                   </p>
                 </div>
               </div>
-            )}
-            <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-[#190D2E]/45 via-[#6D28D9]/10 to-transparent" />
-            <div className="absolute bottom-4 left-4 sm:bottom-5 sm:left-5">
-              <span className="inline-flex items-center gap-2 rounded-full bg-white/90 px-4 py-2 text-xs font-semibold text-purple-700 shadow-sm backdrop-blur">
-                <span className="h-1.5 w-1.5 rounded-full bg-purple-600" />
-                {currentCampaign.category || "Campaign"}
-              </span>
-            </div>
-            <div className="absolute top-4 right-4">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1.5 text-[11px] font-bold text-purple-700 shadow-sm backdrop-blur">
-                <span className="relative flex h-2 w-2">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-purple-500 opacity-60" />
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-purple-600" />
-                </span>
-                LIVE
-              </span>
-            </div>
+            ))}
           </div>
 
-          <div className="grid gap-8 p-5 sm:p-7 lg:grid-cols-[1fr_360px] lg:p-8">
-            {/* Main */}
-            <div className="min-w-0">
-              <span className="inline-flex items-center gap-2 rounded-full bg-purple-100 px-3 py-1.5 text-xs font-semibold text-purple-700">
-                <span className="h-1.5 w-1.5 rounded-full bg-purple-600" />
-                Active campaign
-              </span>
-
-              <h1 className="mt-4 font-['Bricolage_Grotesque'] text-[28px] leading-[1.15] font-extrabold tracking-tight sm:text-4xl">
-                {currentCampaign.name}
-              </h1>
-
-              <div className="mt-4 flex flex-wrap gap-2 text-[13px] text-gray-500">
-                {currentCampaign.location && (
-                  <span className="inline-flex items-center gap-2 rounded-full bg-purple-50 px-3 py-1.5">
-                    <FiMapPin className="text-purple-600" />
-                    {currentCampaign.location}
-                  </span>
-                )}
-                {currentCampaign.start_date && (
-                  <span className="inline-flex items-center gap-2 rounded-full bg-purple-50 px-3 py-1.5">
-                    <FiCalendar className="text-purple-600" />
-                    Started {formatDate(currentCampaign.start_date)}
-                  </span>
-                )}
-                {currentCampaign.end_date && (
-                  <span className="inline-flex items-center gap-2 rounded-full bg-purple-50 px-3 py-1.5">
-                    <FiClock className="text-purple-600" />
-                    Ends {formatDate(currentCampaign.end_date)}
-                  </span>
-                )}
-              </div>
-
-              {/* Latest contribution */}
-              {campaign.latest_contribution && (
-                <div className="relative mt-7 overflow-hidden rounded-[20px] bg-linear-to-br from-[#6D28D9] via-purple-600 to-[#A78BFA] p-5 text-white shadow-[0_18px_40px_-16px_rgba(109,40,217,0.6)] sm:p-6">
-                  <div className="absolute -top-10 -right-10 h-32 w-32 rounded-full bg-white/15 blur-2xl" />
-                  <div className="relative flex items-center gap-2 text-sm font-semibold text-white/90">
-                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/20">
-                      <FiHeart size={14} />
-                    </span>
-                    Latest contribution
-                  </div>
-                  <div className="relative mt-3 flex flex-wrap items-end justify-between gap-3">
-                    <div>
-                      <h2 className="font-['Bricolage_Grotesque'] text-2xl font-extrabold sm:text-[28px]">
-                        {formatCurrency(
-                          campaign.latest_contribution.amount,
-                          campaign.latest_contribution.currency,
-                        )}
-                      </h2>
-                      <p className="mt-1 text-sm text-white/80">
-                        From {campaign.latest_contribution.donor_name}
-                      </p>
-                    </div>
-                    <p className="rounded-full bg-white/15 px-3 py-1 text-xs text-white/90">
-                      {formatDateTime(
-                        campaign.latest_contribution.contributed_at,
-                      )}
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {/* About */}
-              <section className="mt-8 border-t border-purple-100 pt-7">
-                <h2 className="font-['Bricolage_Grotesque'] text-xl font-bold">
-                  About this campaign
-                </h2>
-                <div className="mt-3 whitespace-pre-line text-sm leading-8 text-gray-600 sm:text-[15px]">
-                  {currentCampaign.about}
-                </div>
-              </section>
-
-              {/* Organisation */}
-              <section className="mt-8 rounded-[20px] bg-linear-to-br from-purple-50 to-white p-5 ring-1 ring-purple-100">
-                <p className="text-[11px] font-bold tracking-[0.12em] text-purple-600 uppercase">
-                  Organised by
-                </p>
-                <div className="mt-3 flex items-center gap-3">
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-purple-600 to-purple-400 text-lg font-bold text-white shadow-sm">
-                    {organisationName.charAt(0).toUpperCase()}
-                  </div>
-                  <div className="min-w-0">
-                    <h3 className="truncate font-bold text-[#190D2E]">
-                      {organisationName}
-                    </h3>
-                    <p className="mt-0.5 flex items-center gap-1.5 text-sm text-gray-500">
-                      <FiShield size={13} className="text-purple-600" />
-                      Verified campaign organiser
-                    </p>
-                  </div>
-                </div>
-              </section>
-
-              {/* Gallery - FIXED SIZE */}
-              <section className="mt-9">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <h2 className="font-['Bricolage_Grotesque'] text-xl font-bold">
-                      Campaign gallery
-                    </h2>
-                    <p className="mt-1 text-sm text-gray-500">
-                      Images shared by the campaign organiser.
-                    </p>
-                  </div>
-                  {gallery.length > 0 && (
-                    <span className="shrink-0 rounded-full bg-purple-100 px-3 py-1 text-xs font-semibold text-purple-700">
-                      {gallery.length}{" "}
-                      {gallery.length === 1 ? "image" : "images"}
-                    </span>
-                  )}
-                </div>
-
-                {gallery.length > 0 ? (
-                  <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                    {gallery.map((item) => (
-                      <figure
-                        key={item.id}
-                        className="group overflow-hidden rounded-2xl bg-white ring-1 ring-purple-100 transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_16px_30px_-16px_rgba(109,40,217,0.35)]"
-                      >
-                        {/* Constrained image area - this stops the blow-up */}
-                        <div className="relative aspect-4/3 w-full overflow-hidden bg-purple-50">
-                          <Image
-                            src={item.image_url}
-                            alt={item.caption || currentCampaign.name}
-                            fill
-                            sizes="(max-width: 640px) 50vw, 33vw"
-                            className="object-cover transition duration-500 group-hover:scale-[1.06]"
-                          />
-                        </div>
-                        {item.caption && (
-                          <figcaption className="line-clamp-2 px-3 py-2.5 text-xs leading-5 text-gray-600">
-                            {item.caption}
-                          </figcaption>
-                        )}
-                      </figure>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="mt-5 rounded-[20px] border border-dashed border-purple-200 bg-purple-50/40 px-5 py-9 text-center">
-                    <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-purple-400 shadow-sm">
-                      <FiImage size={22} />
-                    </span>
-                    <p className="mt-3 font-semibold text-gray-600">
-                      No gallery images yet
-                    </p>
-                    <p className="mt-1 text-sm text-gray-400">
-                      Campaign images will appear here when they are added.
-                    </p>
-                  </div>
-                )}
-              </section>
-
-              {/* Supporters */}
-              <section className="mt-9 border-t border-purple-100 pt-7">
-                <div className="flex items-center gap-2.5">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-purple-100 text-purple-700">
-                    <FiUsers size={17} />
-                  </span>
-                  <h2 className="font-['Bricolage_Grotesque'] text-xl font-bold">
-                    Recent supporters
-                  </h2>
-                </div>
-                <p className="mt-2 text-sm text-gray-500">
-                  People who have contributed to this campaign.
-                </p>
-
-                {recentContributions.length > 0 ? (
-                  <div className="mt-5 divide-y divide-purple-50 overflow-hidden rounded-[20px] bg-white ring-1 ring-purple-100">
-                    {recentContributions.map((contribution) => (
-                      <div
-                        key={contribution.id}
-                        className="flex flex-wrap items-center justify-between gap-3 p-4 transition hover:bg-purple-50/50 sm:p-5"
-                      >
-                        <div className="flex min-w-0 items-center gap-3">
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-purple-600 to-purple-400 font-bold text-white">
-                            {contribution.donor_name.charAt(0).toUpperCase()}
-                          </div>
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-semibold text-[#190D2E]">
-                              {contribution.donor_name}
-                            </p>
-                            <p className="mt-0.5 text-xs text-gray-400">
-                              {formatDateTime(contribution.contributed_at)}
-                            </p>
-                          </div>
-                        </div>
-                        <span className="rounded-full bg-purple-50 px-3 py-1.5 text-sm font-bold text-purple-700">
-                          {formatCurrency(
-                            contribution.amount,
-                            contribution.currency,
-                          )}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="mt-5 rounded-[20px] border border-dashed border-purple-200 bg-white p-8 text-center">
-                    <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-purple-50 text-purple-400">
-                      <FiHeart size={22} />
-                    </span>
-                    <p className="mt-3 font-semibold text-gray-600">
-                      No contributions yet
-                    </p>
-                    <p className="mt-1 text-sm leading-6 text-gray-400">
-                      Be among the first to support this campaign when
-                      contributions become available.
-                    </p>
-                  </div>
-                )}
-              </section>
-            </div>
-
-            {/* Sidebar */}
-            <aside className="min-w-0">
-              <div className="rounded-3xl bg-white/95 p-6 shadow-[0_20px_50px_-20px_rgba(109,40,217,0.25)] ring-1 ring-purple-100 backdrop-blur lg:sticky lg:top-24">
-                <p className="text-sm font-medium text-gray-500">
-                  Total raised
-                </p>
-                <h2 className="mt-2 font-['Bricolage_Grotesque'] text-[32px] leading-none font-extrabold tracking-tight wrap-break-words text-[#190D2E]">
-                  {formatCurrency(
-                    fundraising.total_raised,
-                    fundraising.currency,
-                  )}
-                </h2>
-                <p className="mt-3 text-sm text-gray-500">
-                  of{" "}
-                  <span className="font-semibold text-[#190D2E]">
-                    {formatCurrency(
-                      fundraising.target_amount,
-                      fundraising.currency,
-                    )}
-                  </span>{" "}
-                  target
-                </p>
-
-                <div className="mt-6">
-                  <div className="h-2.5 overflow-hidden rounded-full bg-purple-100">
-                    <div
-                      className="h-full rounded-full bg-linear-to-r from-purple-600 to-purple-400 shadow-[0_0_12px_rgba(109,40,217,0.5)] transition-all duration-700"
-                      style={{ width: `${progressBarWidth}%` }}
-                    />
-                  </div>
-                  <div className="mt-2.5 flex items-center justify-between">
-                    <span className="text-xs text-gray-500">
-                      Fundraising progress
-                    </span>
-                    <span className="rounded-full bg-purple-100 px-2.5 py-1 text-xs font-bold text-purple-700">
-                      {progressPercentage.toFixed(2)}%
-                    </span>
-                  </div>
-                </div>
-
-                <div className="mt-6 grid grid-cols-2 gap-3">
-                  <div className="rounded-2xl bg-linear-to-br from-purple-50 to-white p-4 ring-1 ring-purple-100/70">
-                    <p className="text-xs font-medium text-gray-500">
-                      Supporters
-                    </p>
-                    <p className="mt-2 text-2xl font-extrabold text-[#190D2E]">
-                      {contributorCount.toLocaleString("en-NG")}
-                    </p>
-                  </div>
-                  <div className="rounded-2xl bg-linear-to-br from-purple-50 to-white p-4 ring-1 ring-purple-100/70">
-                    <p className="text-xs font-medium text-gray-500">
-                      Remaining
-                    </p>
-                    <p className="mt-2 text-[15px] leading-tight font-extrabold wrap-break-words text-[#190D2E]">
-                      {formatCurrency(
-                        Math.max(targetAmount - raisedAmount, 0),
-                        fundraising.currency,
-                      )}
-                    </p>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  disabled
-                  className="mt-6 flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-linear-to-r from-[#6D28D9] to-purple-500 px-5 py-4 font-bold text-white opacity-60 shadow-lg shadow-purple-600/25"
-                >
-                  <FiHeart />
-                  Contribute
-                </button>
-                <p className="mt-3 text-center text-xs leading-5 text-gray-400">
-                  {canReceiveContributions
-                    ? "Online contributions will be available soon."
-                    : contributionUnavailableMessage}
-                </p>
-
-                <div className="mt-6 border-t border-purple-100 pt-5">
-                  <div className="flex items-start gap-3 rounded-2xl bg-purple-50/70 p-4">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-purple-600 shadow-sm">
-                      <FiShield size={18} />
-                    </span>
-                    <div>
-                      <p className="text-sm font-semibold">
-                        Support with confidence
-                      </p>
-                      <p className="mt-1 text-xs leading-5 text-gray-500">
-                        This campaign is hosted on Tippified. Contribution
-                        processing will be available once checkout is
-                        implemented.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </aside>
-          </div>
+          <form
+            className="mt-6 border-t border-purple-100 pt-5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              submitComment();
+            }}
+          >
+            <label className="text-xs font-bold tracking-wide text-gray-500 uppercase">
+              Add a comment
+            </label>
+            <input
+              value={commentName}
+              onChange={(e) => setCommentName(e.target.value)}
+              placeholder="Your name (optional)"
+              className="mt-3 w-full rounded-xl border border-purple-100 bg-[#F8F7FC] px-4 py-3 text-sm text-[#190D2E] outline-none placeholder:text-gray-400 focus:border-purple-400 focus:bg-white"
+            />
+            <textarea
+              value={commentText}
+              onChange={(e) => setCommentText(e.target.value)}
+              placeholder="Write something supportive..."
+              rows={3}
+              className="mt-3 w-full resize-none rounded-xl border border-purple-100 bg-[#F8F7FC] px-4 py-3 text-sm text-[#190D2E] outline-none placeholder:text-gray-400 focus:border-purple-400 focus:bg-white"
+            />
+            <button
+              type="submit"
+              disabled={!commentText.trim()}
+              className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-linear-to-r from-[#6D28D9] to-purple-500 px-5 py-3.5 text-sm font-bold text-white shadow-lg shadow-purple-600/25 transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <FiSend size={15} />
+              Post comment
+            </button>
+          </form>
         </section>
 
-        <p className="mt-6 text-center text-xs text-gray-400">
-          Campaign reference: {slug}
-        </p>
+        <div className="mt-6 flex items-start gap-3 rounded-[20px] bg-purple-50/70 p-4 ring-1 ring-purple-100">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-purple-600 shadow-sm">
+            <FiShield size={17} />
+          </span>
+          <p className="text-xs leading-5 text-gray-500">
+            <span className="font-bold text-[#190D2E]">
+              Support with confidence.
+            </span>{" "}
+            This is a live campaign page. Totals update automatically as new
+            contributions come in.
+          </p>
+        </div>
       </div>
 
-      <footer className="border-t border-purple-100 bg-white">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-5 py-6 text-sm text-gray-500 sm:flex-row sm:px-8">
-          <p className="font-['Fredoka'] font-semibold text-[#6D28D9]">
-            Powered by Tippified
-          </p>
-          <p>Discover. Celebrate. Support.</p>
+      {/* ABOUT MODAL - animated collapse */}
+      {aboutOpen && (
+        <div
+          className="modal-backdrop fixed inset-0 z-100 flex items-end justify-center bg-[#190D2E]/45 p-0 backdrop-blur-sm sm:items-center sm:p-5"
+          onClick={() => setAboutOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="modal-panel max-h-[88vh] w-full max-w-155 overflow-hidden rounded-t-[28px] bg-white shadow-2xl sm:rounded-[28px]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-purple-100 px-5 py-4 sm:px-6">
+              <div>
+                <p className="text-[11px] font-bold tracking-[0.14em] text-purple-600 uppercase">
+                  About Campaign
+                </p>
+                <h3 className="mt-1 font-['Bricolage_Grotesque'] text-lg leading-tight font-bold">
+                  {current.name}
+                </h3>
+              </div>
+              <div className="flex shrink-0 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAboutCollapsed((v) => !v)}
+                  aria-label="Collapse about"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-purple-50 text-purple-700 transition hover:bg-purple-100"
+                >
+                  <FiChevronDown
+                    size={18}
+                    className={`transition-transform duration-500 ${
+                      aboutCollapsed ? "rotate-180" : "rotate-0"
+                    }`}
+                  />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAboutOpen(false)}
+                  aria-label="Close"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-purple-50 text-purple-700 transition hover:bg-purple-100"
+                >
+                  <FiX size={18} />
+                </button>
+              </div>
+            </div>
+            <div
+              className="overflow-hidden transition-all duration-500 ease-in-out"
+              style={{ maxHeight: aboutCollapsed ? 0 : 520 }}
+            >
+              <div className="max-h-130 overflow-y-auto px-5 py-5 sm:px-6">
+                <p className="text-[15px] leading-8 whitespace-pre-line text-gray-600">
+                  {current.about}
+                </p>
+                <div className="mt-5 flex items-center gap-3 rounded-2xl bg-purple-50 p-4">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-linear-to-br from-purple-600 to-purple-400 font-bold text-white">
+                    {orgName.charAt(0).toUpperCase()}
+                  </span>
+                  <div>
+                    <p className="text-[11px] font-bold tracking-wide text-purple-600 uppercase">
+                      Campaign Organizer
+                    </p>
+                    <a
+                      href={orgHref}
+                      className="font-bold text-[#190D2E] underline decoration-purple-300 underline-offset-4"
+                    >
+                      {orgName}
+                    </a>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div className="border-t border-purple-100 px-5 py-4 sm:px-6">
+              <button
+                type="button"
+                onClick={() => setAboutOpen(false)}
+                className="w-full rounded-xl bg-[#6D28D9] py-3.5 text-sm font-bold text-white"
+              >
+                Done
+              </button>
+            </div>
+          </div>
         </div>
-      </footer>
+      )}
+
+      {/* DOCUMENTS MODAL */}
+      {docsOpen && (
+        <div
+          className="modal-backdrop fixed inset-0 z-100 flex items-end justify-center bg-[#190D2E]/45 backdrop-blur-sm sm:items-center sm:p-5"
+          onClick={() => setDocsOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="modal-panel max-h-[90vh] w-full max-w-180 overflow-hidden rounded-t-[28px] bg-white shadow-2xl sm:rounded-[28px]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-purple-100 px-5 py-4 sm:px-6">
+              <div>
+                <p className="text-[11px] font-bold tracking-[0.14em] text-purple-600 uppercase">
+                  Campaign Documents
+                </p>
+                <h3 className="mt-1 font-['Bricolage_Grotesque'] text-lg font-bold">
+                  {gallery.length} {gallery.length === 1 ? "file" : "files"}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDocsOpen(false)}
+                aria-label="Close documents"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-purple-50 text-purple-700"
+              >
+                <FiX size={18} />
+              </button>
+            </div>
+
+            {gallery.length > 0 ? (
+              <div className="max-h-[72vh] overflow-y-auto px-5 py-5 sm:px-6">
+                <div className="relative aspect-16/10 w-full overflow-hidden rounded-[20px] bg-purple-50 ring-1 ring-purple-100">
+                  <Image
+                    src={gallery[selectedDoc].image_url}
+                    alt={gallery[selectedDoc].caption || current.name}
+                    fill
+                    sizes="(max-width: 720px) 100vw, 720px"
+                    className="object-cover"
+                  />
+                </div>
+                {gallery[selectedDoc].caption && (
+                  <p className="mt-3 rounded-2xl bg-purple-50 px-4 py-3 text-sm leading-6 text-gray-600">
+                    {gallery[selectedDoc].caption}
+                  </p>
+                )}
+                <div className="mt-4 grid grid-cols-3 gap-2.5 sm:grid-cols-4">
+                  {gallery.map((item, idx) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setSelectedDoc(idx)}
+                      className={`relative aspect-4/3 overflow-hidden rounded-xl ring-2 transition ${
+                        idx === selectedDoc
+                          ? "ring-purple-600"
+                          : "ring-purple-100 opacity-80 hover:opacity-100"
+                      }`}
+                    >
+                      <Image
+                        src={item.image_url}
+                        alt={item.caption || current.name}
+                        fill
+                        sizes="25vw"
+                        className="object-cover"
+                      />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="px-5 py-10 text-center sm:px-6">
+                <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-purple-50 text-purple-400">
+                  <FiImage size={22} />
+                </span>
+                <p className="mt-3 font-bold text-gray-600">No documents yet</p>
+                <p className="mt-1 text-sm text-gray-400">
+                  Files shared by the organizer will appear here.
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </main>
   );
 }
