@@ -712,12 +712,12 @@ to { transform: translateX(220%) }
                   {submitting ? (
                     <>
                       <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
-                      Preparing secure payment...
+                      Preparing...
                     </>
                   ) : (
                     <>
                       <FiZap size={20} />
-                      Continue to payment
+                      Start payment
                       <FiArrowRight size={19} />
                     </>
                   )}
