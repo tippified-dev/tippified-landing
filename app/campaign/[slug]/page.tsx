@@ -39,11 +39,30 @@ interface CampaignContribution {
   contributed_at: string | null;
 }
 
-interface CampaignComment {
-  id: string;
+interface CampaignCommentReply {
+  id: number;
   name: string;
-  text: string;
-  createdAt: string;
+  message: string;
+  created_at: string;
+}
+
+interface CampaignComment {
+  id: number;
+  name: string;
+  message: string;
+  created_at: string;
+  replies: CampaignCommentReply[];
+}
+
+interface CampaignCommentsResponse {
+  success: boolean;
+  comments: CampaignComment[];
+}
+
+interface CampaignCommentPostResponse {
+  success: boolean;
+  message: string;
+  comment: CampaignComment | CampaignCommentReply;
 }
 
 interface CampaignResponse {
@@ -84,6 +103,7 @@ interface CampaignResponse {
 function formatCurrency(amount: string | number, currency: string): string {
   const n = Number(amount);
   if (!Number.isFinite(n)) return `${currency} 0`;
+
   try {
     return new Intl.NumberFormat("en-NG", {
       style: "currency",
@@ -97,14 +117,31 @@ function formatCurrency(amount: string | number, currency: string): string {
 
 function formatDate(date: string | null): string {
   if (!date) return "Date unavailable";
+
   const d = new Date(date);
+
   if (Number.isNaN(d.getTime())) return "Date unavailable";
+
   return new Intl.DateTimeFormat("en-NG", {
     weekday: "short",
     day: "numeric",
     month: "short",
     year: "numeric",
     timeZone: "UTC",
+  }).format(d);
+}
+
+function formatCommentDate(date: string): string {
+  const d = new Date(date);
+
+  if (Number.isNaN(d.getTime())) return "Date unavailable";
+
+  return new Intl.DateTimeFormat("en-NG", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
   }).format(d);
 }
 
@@ -128,41 +165,116 @@ function slugifyOrg(name: string): string {
 function useAnimatedNumber(target: number): number {
   const [display, setDisplay] = useState(target);
   const prev = useRef(target);
+
   useEffect(() => {
     const from = prev.current;
+
     if (from === target) return;
+
     let raf = 0;
     const start = performance.now();
     const duration = 900;
+
     const tick = (now: number) => {
       const p = Math.min((now - start) / duration, 1);
       const eased = 1 - Math.pow(1 - p, 3);
+
       setDisplay(from + (target - from) * eased);
-      if (p < 1) raf = requestAnimationFrame(tick);
-      else prev.current = target;
+
+      if (p < 1) {
+        raf = requestAnimationFrame(tick);
+      } else {
+        prev.current = target;
+      }
     };
+
     raf = requestAnimationFrame(tick);
+
     return () => cancelAnimationFrame(raf);
   }, [target]);
+
   return display;
+}
+
+function getApiErrorMessage(data: unknown): string {
+  if (!data || typeof data !== "object") {
+    return "Something went wrong. Please try again.";
+  }
+
+  const response = data as Record<string, unknown>;
+
+  if (typeof response.detail === "string") {
+    return response.detail;
+  }
+
+  if (typeof response.message === "string") {
+    return response.message;
+  }
+
+  if (Array.isArray(response.email) && typeof response.email[0] === "string") {
+    return response.email[0];
+  }
+
+  if (
+    response.email &&
+    typeof response.email === "object" &&
+    "0" in response.email
+  ) {
+    const emailErrors = response.email as Record<string, unknown>;
+
+    if (typeof emailErrors["0"] === "string") {
+      return emailErrors["0"];
+    }
+  }
+
+  if (Array.isArray(response.non_field_errors)) {
+    const firstError = response.non_field_errors[0];
+
+    if (typeof firstError === "string") {
+      return firstError;
+    }
+  }
+
+  if (Array.isArray(response.message)) {
+    const firstError = response.message[0];
+
+    if (typeof firstError === "string") {
+      return firstError;
+    }
+  }
+
+  return "Something went wrong. Please check your details and try again.";
 }
 
 export default function PublicCampaignPage() {
   const params = useParams<{ slug: string }>();
   const slug = params.slug;
+
   const [campaign, setCampaign] = useState<CampaignResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
   const [aboutOpen, setAboutOpen] = useState(false);
   const [aboutCollapsed, setAboutCollapsed] = useState(false);
   const [docsOpen, setDocsOpen] = useState(false);
   const [selectedDoc, setSelectedDoc] = useState(0);
+
+  // Campaign comments
   const [comments, setComments] = useState<CampaignComment[]>([]);
-  const [commentName, setCommentName] = useState("");
+  const [commentsLoading, setCommentsLoading] = useState(true);
+  const [commentsError, setCommentsError] = useState("");
+
+  const [commentEmail, setCommentEmail] = useState("");
   const [commentText, setCommentText] = useState("");
+
+  const [replyingTo, setReplyingTo] = useState<number | null>(null);
+
+  const [commentSubmitting, setCommentSubmitting] = useState(false);
+
   const [bump, setBump] = useState(false);
 
   const targetRaised = campaign ? Number(campaign.fundraising.total_raised) : 0;
+
   const animatedRaised = useAnimatedNumber(targetRaised);
   const firstLoad = useRef(true);
 
@@ -171,62 +283,239 @@ export default function PublicCampaignPage() {
       firstLoad.current = false;
       return;
     }
+
     setBump(true);
+
     const t = setTimeout(() => setBump(false), 700);
+
     return () => clearTimeout(t);
   }, [targetRaised]);
 
+  // Fetch campaign
   useEffect(() => {
     const controller = new AbortController();
+
     const fetchCampaign = async (silent = false) => {
       try {
         if (!silent) {
           setLoading(true);
           setError("");
         }
+
         const res = await fetch(
           `${API_BASE_URL}/api/crowdfunding/public/campaigns/${encodeURIComponent(slug)}/`,
-          { signal: controller.signal, cache: "no-store" },
+          {
+            signal: controller.signal,
+            cache: "no-store",
+          },
         );
+
         const data = (await res.json()) as CampaignResponse & {
           detail?: string;
         };
+
         if (!res.ok || !data.success) {
           throw new Error(data.detail || "Unable to load this campaign.");
         }
+
         setCampaign(data);
       } catch (err) {
         if (err instanceof Error && err.name === "AbortError") return;
+
         if (!silent) {
           setError(
             err instanceof Error ? err.message : "Something went wrong.",
           );
         }
       } finally {
-        if (!silent && !controller.signal.aborted) setLoading(false);
+        if (!silent && !controller.signal.aborted) {
+          setLoading(false);
+        }
       }
     };
+
     if (slug) {
       fetchCampaign(false);
+
       const interval = setInterval(() => fetchCampaign(true), 12000);
+
       return () => {
         clearInterval(interval);
         controller.abort();
       };
     }
+
     return () => controller.abort();
   }, [slug]);
 
+  // Fetch campaign comments
+  useEffect(() => {
+    if (!slug) return;
+
+    const controller = new AbortController();
+
+    const fetchComments = async () => {
+      try {
+        setCommentsLoading(true);
+        setCommentsError("");
+
+        const res = await fetch(
+          `${API_BASE_URL}/api/crowdfunding/public/campaigns/${encodeURIComponent(slug)}/comments/`,
+          {
+            method: "GET",
+            signal: controller.signal,
+            cache: "no-store",
+          },
+        );
+
+        const data = (await res.json()) as CampaignCommentsResponse & {
+          detail?: string;
+        };
+
+        if (!res.ok || !data.success) {
+          throw new Error(data.detail || "Unable to load campaign comments.");
+        }
+
+        setComments(data.comments || []);
+      } catch (err) {
+        if (err instanceof Error && err.name === "AbortError") return;
+
+        setCommentsError(
+          err instanceof Error
+            ? err.message
+            : "Unable to load campaign comments.",
+        );
+      } finally {
+        if (!controller.signal.aborted) {
+          setCommentsLoading(false);
+        }
+      }
+    };
+
+    fetchComments();
+
+    return () => controller.abort();
+  }, [slug]);
+
+  // Submit a comment or reply
+  const submitComment = async () => {
+    const email = commentEmail.trim();
+    const message = commentText.trim();
+
+    if (!email || !message || commentSubmitting) return;
+
+    if (!slug) {
+      setCommentsError("Unable to identify this campaign.");
+      return;
+    }
+
+    try {
+      setCommentSubmitting(true);
+      setCommentsError("");
+
+      const payload: {
+        email: string;
+        message: string;
+        parent?: number;
+      } = {
+        email,
+        message,
+      };
+
+      if (replyingTo !== null) {
+        payload.parent = replyingTo;
+      }
+
+      const res = await fetch(
+        `${API_BASE_URL}/api/crowdfunding/public/campaigns/${encodeURIComponent(slug)}/comments/`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(payload),
+        },
+      );
+
+      const data = (await res.json()) as
+        | CampaignCommentPostResponse
+        | Record<string, unknown>;
+
+      if (!res.ok) {
+        throw new Error(getApiErrorMessage(data));
+      }
+
+      const responseData = data as CampaignCommentPostResponse;
+
+      if (!responseData.success || !responseData.comment) {
+        throw new Error("Unable to post your comment. Please try again.");
+      }
+
+      if (replyingTo !== null) {
+        const newReply = responseData.comment as CampaignCommentReply;
+
+        setComments((previous) =>
+          previous.map((comment) =>
+            comment.id === replyingTo
+              ? {
+                  ...comment,
+                  replies: [...(comment.replies || []), newReply],
+                }
+              : comment,
+          ),
+        );
+      } else {
+        const newComment = responseData.comment as CampaignComment;
+
+        setComments((previous) => [
+          {
+            ...newComment,
+            replies: newComment.replies || [],
+          },
+          ...previous,
+        ]);
+      }
+
+      setCommentEmail("");
+      setCommentText("");
+      setReplyingTo(null);
+    } catch (err) {
+      setCommentsError(
+        err instanceof Error
+          ? err.message
+          : "Unable to post your comment. Please try again.",
+      );
+    } finally {
+      setCommentSubmitting(false);
+    }
+  };
+
+  const cancelReply = () => {
+    setReplyingTo(null);
+    setCommentEmail("");
+    setCommentText("");
+    setCommentsError("");
+  };
+
+  const totalComments = comments.reduce(
+    (total, comment) => total + 1 + (comment.replies?.length || 0),
+    0,
+  );
+
   useEffect(() => {
     const open = aboutOpen || docsOpen;
+
     document.body.style.overflow = open ? "hidden" : "";
+
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setAboutOpen(false);
         setDocsOpen(false);
       }
     };
+
     if (open) window.addEventListener("keydown", onKey);
+
     return () => {
       document.body.style.overflow = "";
       window.removeEventListener("keydown", onKey);
@@ -274,6 +563,7 @@ export default function PublicCampaignPage() {
   if (current.status === "approved") {
     return <CampaignNotActivePage campaign={current} />;
   }
+
   if (current.status !== "active") {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#F8F7FC] px-5">
@@ -294,29 +584,14 @@ export default function PublicCampaignPage() {
   const contributions = campaign.recent_contributions || [];
   const orgName = current.organisation?.name || "Campaign organiser";
   const orgHref = `/organisations/${slugifyOrg(orgName)}`;
-  // Change this one line if your amount page lives elsewhere
+
   const contributeHref = `/campaign/${slug}/contribute`;
   const remaining = Math.max(target - raised, 0);
   const canContribute = campaign.can_receive_contributions;
+
   const unavailableMsg =
     campaign.message ||
     "Contributions are currently unavailable for this campaign.";
-
-  const submitComment = () => {
-    const text = commentText.trim();
-    if (!text) return;
-    const name = commentName.trim() || "Anonymous";
-    setComments((prev) => [
-      {
-        id: `${Date.now()}`,
-        name,
-        text,
-        createdAt: new Date().toISOString(),
-      },
-      ...prev,
-    ]);
-    setCommentText("");
-  };
 
   return (
     <main className="relative min-h-screen overflow-x-clip bg-[#F8F7FC] text-[#190D2E]">
@@ -515,7 +790,7 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
               </p>
             </div>
           )}
-          {/* Expanding ring behind the button */}
+
           {canContribute && (
             <span
               aria-hidden
@@ -646,76 +921,246 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
           )}
         </section>
 
-        {/* 8 - COMMENTS */}
+        {/* 8 - COMMENTS AND REPLIES */}
         <section className="mt-5 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-purple-100 sm:p-6">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-purple-100 text-purple-700">
-              <FiMessageCircle size={17} />
-            </span>
-            <h2 className="font-['Bricolage_Grotesque'] text-lg font-bold">
-              Comments
-            </h2>
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-purple-100 text-purple-700">
+                <FiMessageCircle size={17} />
+              </span>
+              <h2 className="font-['Bricolage_Grotesque'] text-lg font-bold">
+                Comments
+              </h2>
+            </div>
+
             <span className="rounded-full bg-purple-50 px-2.5 py-1 text-xs font-bold text-purple-700">
-              {comments.length}
+              {totalComments}
             </span>
           </div>
-          <div className="mt-5 space-y-4">
-            {comments.length === 0 && (
-              <p className="rounded-2xl bg-purple-50/60 px-4 py-4 text-center text-sm text-gray-500">
-                No comments yet. Share some encouragement for this campaign.
-              </p>
-            )}
+
+          <p className="mt-2 text-sm leading-6 text-gray-500">
+            Share encouragement and connect with other people supporting this
+            campaign.
+          </p>
+
+          {/* Comments loading */}
+          {commentsLoading && (
+            <div className="mt-5 flex items-center justify-center gap-2 rounded-2xl bg-purple-50/60 px-4 py-6 text-sm text-purple-600">
+              <span className="h-4 w-4 animate-spin rounded-full border-2 border-purple-200 border-t-purple-600" />
+              Loading comments...
+            </div>
+          )}
+
+          {/* Comments error */}
+          {!commentsLoading && commentsError && comments.length === 0 && (
+            <div className="mt-5 rounded-2xl bg-red-50 px-4 py-4 text-sm leading-6 text-red-600">
+              {commentsError}
+            </div>
+          )}
+
+          {/* Empty comments */}
+          {!commentsLoading && comments.length === 0 && !commentsError && (
+            <p className="mt-5 rounded-2xl bg-purple-50/60 px-4 py-4 text-center text-sm text-gray-500">
+              No comments yet. Share some encouragement for this campaign.
+            </p>
+          )}
+
+          {/* Comments list */}
+          <div className="mt-5 space-y-5">
             {comments.map((cm) => (
-              <div key={cm.id} className="flex gap-3">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-purple-100 text-sm font-bold text-purple-700">
-                  {cm.name.charAt(0).toUpperCase()}
-                </span>
-                <div className="min-w-0 flex-1 rounded-2xl rounded-tl-md bg-[#F8F7FC] px-4 py-3 ring-1 ring-purple-100/70">
-                  <p className="flex flex-wrap items-center gap-2 text-sm">
-                    <span className="font-bold text-[#190D2E]">{cm.name}</span>
-                    <span className="text-xs text-gray-400">
-                      {formatDate(cm.createdAt)}
-                    </span>
-                  </p>
-                  <p className="mt-1 text-sm leading-6 whitespace-pre-line text-gray-600">
-                    {cm.text}
-                  </p>
+              <div key={cm.id} className="space-y-3">
+                {/* Original comment */}
+                <div className="flex gap-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-purple-100 text-sm font-bold text-purple-700">
+                    {(cm.name || "S").charAt(0).toUpperCase()}
+                  </span>
+
+                  <div className="min-w-0 flex-1">
+                    <div className="rounded-2xl rounded-tl-md bg-[#F8F7FC] px-4 py-3 ring-1 ring-purple-100/70">
+                      <p className="flex flex-wrap items-center gap-2 text-sm">
+                        <span className="font-bold text-[#190D2E]">
+                          {cm.name}
+                        </span>
+                        <span className="text-xs text-gray-400">
+                          {formatCommentDate(cm.created_at)}
+                        </span>
+                      </p>
+
+                      <p className="mt-1 text-sm leading-6 whitespace-pre-line text-gray-600">
+                        {cm.message}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setReplyingTo(replyingTo === cm.id ? null : cm.id);
+                        setCommentEmail("");
+                        setCommentText("");
+                        setCommentsError("");
+                      }}
+                      className="mt-2 inline-flex items-center gap-1.5 px-2 text-xs font-bold text-purple-700 transition hover:text-purple-900"
+                    >
+                      <FiMessageCircle size={13} />
+                      {replyingTo === cm.id ? "Cancel reply" : "Reply"}
+                    </button>
+                  </div>
                 </div>
+
+                {/* Replies */}
+                {cm.replies && cm.replies.length > 0 && (
+                  <div className="ml-9 space-y-3 border-l-2 border-purple-100 pl-4 sm:ml-12">
+                    {cm.replies.map((reply) => (
+                      <div key={reply.id} className="flex gap-2.5">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-purple-50 text-xs font-bold text-purple-700 ring-1 ring-purple-100">
+                          {(reply.name || "S").charAt(0).toUpperCase()}
+                        </span>
+
+                        <div className="min-w-0 flex-1 rounded-2xl rounded-tl-md bg-purple-50/60 px-3.5 py-3 ring-1 ring-purple-100/70">
+                          <p className="flex flex-wrap items-center gap-2 text-sm">
+                            <span className="font-bold text-[#190D2E]">
+                              {reply.name}
+                            </span>
+                            <span className="text-xs text-gray-400">
+                              {formatCommentDate(reply.created_at)}
+                            </span>
+                          </p>
+
+                          <p className="mt-1 text-sm leading-6 whitespace-pre-line text-gray-600">
+                            {reply.message}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Inline reply form */}
+                {replyingTo === cm.id && (
+                  <form
+                    className="ml-9 rounded-2xl border border-purple-100 bg-purple-50/50 p-4 sm:ml-12"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void submitComment();
+                    }}
+                  >
+                    <p className="text-xs font-bold tracking-wide text-purple-700 uppercase">
+                      Reply to {cm.name}
+                    </p>
+
+                    <input
+                      type="email"
+                      required
+                      autoComplete="email"
+                      value={commentEmail}
+                      onChange={(e) => setCommentEmail(e.target.value)}
+                      placeholder="Your supporter email"
+                      className="mt-3 w-full rounded-xl border border-purple-100 bg-white px-4 py-3 text-base text-[#190D2E] outline-none placeholder:text-gray-400 focus:border-purple-400"
+                    />
+
+                    <textarea
+                      required
+                      value={commentText}
+                      onChange={(e) => setCommentText(e.target.value)}
+                      placeholder="Write your reply..."
+                      rows={3}
+                      maxLength={2000}
+                      className="mt-3 w-full resize-none rounded-xl border border-purple-100 bg-white px-4 py-3 text-base text-[#190D2E] outline-none placeholder:text-gray-400 focus:border-purple-400"
+                    />
+
+                    {commentsError && (
+                      <p className="mt-2 rounded-xl bg-red-50 px-3 py-2 text-xs leading-5 text-red-600">
+                        {commentsError}
+                      </p>
+                    )}
+
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <button
+                        type="submit"
+                        disabled={
+                          !commentEmail.trim() ||
+                          !commentText.trim() ||
+                          commentSubmitting
+                        }
+                        className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-linear-to-r from-[#6D28D9] to-purple-500 px-4 py-3 text-sm font-bold text-white transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <FiSend size={14} />
+                        {commentSubmitting ? "Posting..." : "Post reply"}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={cancelReply}
+                        disabled={commentSubmitting}
+                        className="rounded-xl border border-purple-200 bg-white px-4 py-3 text-sm font-semibold text-purple-700 transition hover:bg-purple-50 disabled:opacity-50"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </form>
+                )}
               </div>
             ))}
           </div>
-          <form
-            className="mt-6 border-t border-purple-100 pt-5"
-            onSubmit={(e) => {
-              e.preventDefault();
-              submitComment();
-            }}
-          >
-            <label className="text-xs font-bold tracking-wide text-gray-500 uppercase">
-              Add a comment
-            </label>
-            <input
-              value={commentName}
-              onChange={(e) => setCommentName(e.target.value)}
-              placeholder="Your name (optional)"
-              className="mt-3 w-full rounded-xl border border-purple-100 bg-[#F8F7FC] px-4 py-3 text-sm text-[#190D2E] outline-none placeholder:text-gray-400 focus:border-purple-400 focus:bg-white"
-            />
-            <textarea
-              value={commentText}
-              onChange={(e) => setCommentText(e.target.value)}
-              placeholder="Write something supportive..."
-              rows={3}
-              className="mt-3 w-full resize-none rounded-xl border border-purple-100 bg-[#F8F7FC] px-4 py-3 text-sm text-[#190D2E] outline-none placeholder:text-gray-400 focus:border-purple-400 focus:bg-white"
-            />
-            <button
-              type="submit"
-              disabled={!commentText.trim()}
-              className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-linear-to-r from-[#6D28D9] to-purple-500 px-5 py-3.5 text-sm font-bold text-white shadow-lg shadow-purple-600/25 transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
+
+          {/* New comment form */}
+          {replyingTo === null && (
+            <form
+              className="mt-6 border-t border-purple-100 pt-5"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void submitComment();
+              }}
             >
-              <FiSend size={15} />
-              Post comment
-            </button>
-          </form>
+              <label className="text-xs font-bold tracking-wide text-gray-500 uppercase">
+                Add a comment
+              </label>
+
+              <p className="mt-1 text-xs leading-5 text-gray-400">
+                Only people who have successfully supported this campaign can
+                comment.
+              </p>
+
+              <input
+                type="email"
+                required
+                autoComplete="email"
+                value={commentEmail}
+                onChange={(e) => setCommentEmail(e.target.value)}
+                placeholder="Your supporter email"
+                className="mt-3 w-full rounded-xl border border-purple-100 bg-[#F8F7FC] px-4 py-3 text-base text-[#190D2E] outline-none placeholder:text-gray-400 focus:border-purple-400 focus:bg-white"
+              />
+
+              <textarea
+                required
+                value={commentText}
+                onChange={(e) => setCommentText(e.target.value)}
+                placeholder="Write something supportive..."
+                rows={3}
+                maxLength={2000}
+                className="mt-3 w-full resize-none rounded-xl border border-purple-100 bg-[#F8F7FC] px-4 py-3 text-base text-[#190D2E] outline-none placeholder:text-gray-400 focus:border-purple-400 focus:bg-white"
+              />
+
+              {commentsError && (
+                <p className="mt-3 rounded-xl bg-red-50 px-4 py-3 text-sm leading-6 text-red-600">
+                  {commentsError}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={
+                  !commentEmail.trim() ||
+                  !commentText.trim() ||
+                  commentSubmitting
+                }
+                className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-linear-to-r from-[#6D28D9] to-purple-500 px-5 py-3.5 text-sm font-bold text-white shadow-lg shadow-purple-600/25 transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <FiSend size={15} />
+                {commentSubmitting ? "Posting..." : "Post comment"}
+              </button>
+            </form>
+          )}
         </section>
 
         <div className="mt-6 flex items-start gap-3 rounded-[20px] bg-purple-50/70 p-4 ring-1 ring-purple-100">
@@ -743,6 +1188,7 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
               {formatCurrency(remaining, fund.currency)} to go
             </p>
           </div>
+
           {canContribute ? (
             <Link
               href={contributeHref}
@@ -782,6 +1228,7 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
                   {current.name}
                 </h3>
               </div>
+
               <div className="flex shrink-0 gap-2">
                 <button
                   type="button"
@@ -796,6 +1243,7 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
                     }`}
                   />
                 </button>
+
                 <button
                   type="button"
                   onClick={() => setAboutOpen(false)}
@@ -806,6 +1254,7 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
                 </button>
               </div>
             </div>
+
             <div
               className="overflow-hidden transition-all duration-500 ease-in-out"
               style={{ maxHeight: aboutCollapsed ? 0 : 520 }}
@@ -814,10 +1263,12 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
                 <p className="text-[15px] leading-8 whitespace-pre-line text-gray-600">
                   {current.about}
                 </p>
+
                 <div className="mt-5 flex items-center gap-3 rounded-2xl bg-purple-50 p-4">
                   <span className="flex h-10 w-10 items-center justify-center rounded-full bg-linear-to-br from-purple-600 to-purple-400 font-bold text-white">
                     {orgName.charAt(0).toUpperCase()}
                   </span>
+
                   <div>
                     <p className="text-[11px] font-bold tracking-wide text-purple-600 uppercase">
                       Campaign Organizer
@@ -832,6 +1283,7 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
                 </div>
               </div>
             </div>
+
             <div className="border-t border-purple-100 px-5 py-4 sm:px-6">
               <button
                 type="button"
@@ -866,6 +1318,7 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
                   {gallery.length} {gallery.length === 1 ? "file" : "files"}
                 </h3>
               </div>
+
               <button
                 type="button"
                 onClick={() => setDocsOpen(false)}
@@ -875,6 +1328,7 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
                 <FiX size={18} />
               </button>
             </div>
+
             {gallery.length > 0 ? (
               <div className="max-h-[72vh] overflow-y-auto px-5 py-5 sm:px-6">
                 <div className="relative aspect-16/10 w-full overflow-hidden rounded-[20px] bg-purple-50 ring-1 ring-purple-100">
@@ -886,11 +1340,13 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
                     className="object-cover"
                   />
                 </div>
+
                 {gallery[selectedDoc].caption && (
                   <p className="mt-3 rounded-2xl bg-purple-50 px-4 py-3 text-sm leading-6 text-gray-600">
                     {gallery[selectedDoc].caption}
                   </p>
                 )}
+
                 <div className="mt-4 grid grid-cols-3 gap-2.5 sm:grid-cols-4">
                   {gallery.map((item, idx) => (
                     <button
