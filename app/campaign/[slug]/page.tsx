@@ -246,6 +246,16 @@ function getApiErrorMessage(data: unknown): string {
   return "Something went wrong. Please check your details and try again.";
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function getCampaignWebSocketUrl(slug: string): string {
+  const encodedSlug = encodeURIComponent(slug);
+
+  return `wss://api.tippified.com/ws/crowdfunding/${encodedSlug}/`;
+}
+
 export default function PublicCampaignPage() {
   const params = useParams<{ slug: string }>();
   const slug = params.slug;
@@ -277,6 +287,8 @@ export default function PublicCampaignPage() {
 
   const animatedRaised = useAnimatedNumber(targetRaised);
   const firstLoad = useRef(true);
+
+  const processedContributionIds = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     if (firstLoad.current) {
@@ -395,6 +407,251 @@ export default function PublicCampaignPage() {
     fetchComments();
 
     return () => controller.abort();
+  }, [slug]);
+
+  // Real-time crowdfunding updates
+  useEffect(() => {
+    if (!slug) return;
+
+    let socket: WebSocket | null = null;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let reconnectDelay = 1500;
+    let disposed = false;
+
+    const connect = () => {
+      if (disposed) return;
+
+      socket = new WebSocket(getCampaignWebSocketUrl(slug));
+
+      socket.onopen = () => {
+        reconnectDelay = 1500;
+      };
+
+      socket.onmessage = (message) => {
+        try {
+          const parsed: unknown = JSON.parse(message.data);
+
+          if (!isRecord(parsed)) return;
+
+          const event = parsed.event;
+          const data = parsed.data;
+
+          if (typeof event !== "string" || !isRecord(data)) return;
+
+          // -----------------------------------------
+          // NEW SUCCESSFUL CONTRIBUTION
+          // -----------------------------------------
+          if (event === "contribution.created") {
+            const rawContribution = data.contribution;
+            const rawCampaign = data.campaign;
+
+            if (!isRecord(rawContribution) || !isRecord(rawCampaign)) {
+              return;
+            }
+
+            const contributionId = rawContribution.id;
+
+            if (
+              typeof contributionId !== "number" &&
+              typeof contributionId !== "string"
+            ) {
+              return;
+            }
+
+            const contributionKey = String(contributionId);
+
+            if (processedContributionIds.current.has(contributionKey)) {
+              return;
+            }
+
+            processedContributionIds.current.add(contributionKey);
+
+            const amount = String(rawContribution.amount ?? "0");
+            const currency = String(rawContribution.currency ?? "");
+
+            const newContribution: CampaignContribution = {
+              id: contributionId,
+              donor_name:
+                typeof rawContribution.donor_name === "string" &&
+                rawContribution.donor_name.trim()
+                  ? rawContribution.donor_name
+                  : "Anonymous supporter",
+              amount,
+              currency,
+              contributed_at:
+                typeof rawContribution.paid_at === "string"
+                  ? rawContribution.paid_at
+                  : null,
+            };
+
+            setCampaign((previous) => {
+              if (!previous) return previous;
+
+              const oldRaised = Number(previous.fundraising.total_raised);
+
+              const newRaised =
+                typeof rawCampaign.total_raised === "string" ||
+                typeof rawCampaign.total_raised === "number"
+                  ? Number(rawCampaign.total_raised)
+                  : oldRaised + Number(amount);
+
+              const target = Number(previous.fundraising.target_amount);
+
+              const progress = target > 0 ? (newRaised / target) * 100 : 0;
+
+              const contributorCount =
+                previous.fundraising.contributor_count + 1;
+
+              const campaignCurrency =
+                typeof rawCampaign.currency === "string"
+                  ? rawCampaign.currency
+                  : previous.fundraising.currency;
+
+              const updatedContribution = {
+                ...newContribution,
+                currency: campaignCurrency,
+              };
+
+              const recentContributions = [
+                updatedContribution,
+                ...previous.recent_contributions.filter(
+                  (item) => String(item.id) !== contributionKey,
+                ),
+              ].slice(0, 10);
+
+              return {
+                ...previous,
+
+                campaign: {
+                  ...previous.campaign,
+                  total_raised: String(newRaised),
+                },
+
+                fundraising: {
+                  ...previous.fundraising,
+                  total_raised: String(newRaised),
+                  progress_percentage: String(progress),
+                  contributor_count: contributorCount,
+                },
+
+                recent_contributions: recentContributions,
+                latest_contribution: updatedContribution,
+              };
+            });
+
+            return;
+          }
+
+          // -----------------------------------------
+          // NEW COMMENT OR REPLY
+          // -----------------------------------------
+          if (
+            event === "comment.created" ||
+            event === "comment.reply.created"
+          ) {
+            const rawComment = data.comment;
+
+            if (!isRecord(rawComment)) return;
+
+            const commentId = rawComment.id;
+            const name = rawComment.name;
+            const messageText = rawComment.message;
+            const createdAt = rawComment.created_at;
+
+            if (
+              typeof commentId !== "number" ||
+              typeof name !== "string" ||
+              typeof messageText !== "string" ||
+              typeof createdAt !== "string"
+            ) {
+              return;
+            }
+
+            const parentId =
+              typeof data.parent_id === "number" ? data.parent_id : null;
+
+            if (parentId !== null || event === "comment.reply.created") {
+              if (parentId === null) return;
+
+              const newReply: CampaignCommentReply = {
+                id: commentId,
+                name,
+                message: messageText,
+                created_at: createdAt,
+              };
+
+              setComments((previous) =>
+                previous.map((comment) => {
+                  if (comment.id !== parentId) return comment;
+
+                  const alreadyExists = comment.replies.some(
+                    (reply) => reply.id === commentId,
+                  );
+
+                  if (alreadyExists) return comment;
+
+                  return {
+                    ...comment,
+                    replies: [...comment.replies, newReply],
+                  };
+                }),
+              );
+
+              return;
+            }
+
+            const newComment: CampaignComment = {
+              id: commentId,
+              name,
+              message: messageText,
+              created_at: createdAt,
+              replies: [],
+            };
+
+            setComments((previous) => {
+              const alreadyExists = previous.some(
+                (comment) => comment.id === commentId,
+              );
+
+              if (alreadyExists) return previous;
+
+              return [newComment, ...previous];
+            });
+          }
+        } catch (error) {
+          console.error(
+            "Unable to process crowdfunding WebSocket event:",
+            error,
+          );
+        }
+      };
+
+      socket.onclose = () => {
+        if (disposed) return;
+
+        reconnectTimer = setTimeout(() => {
+          connect();
+        }, reconnectDelay);
+
+        reconnectDelay = Math.min(reconnectDelay * 2, 15000);
+      };
+
+      socket.onerror = () => {
+        socket?.close();
+      };
+    };
+
+    connect();
+
+    return () => {
+      disposed = true;
+
+      if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+      }
+
+      socket?.close();
+    };
   }, [slug]);
 
   // Submit a comment or reply
