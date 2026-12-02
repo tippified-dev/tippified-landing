@@ -39,6 +39,12 @@ interface CampaignContribution {
   contributed_at: string | null;
 }
 
+interface SupportCelebration {
+  id: string;
+  donorName: string;
+  amount: string;
+}
+
 interface CampaignCommentReply {
   id: number;
   name: string;
@@ -290,6 +296,12 @@ export default function PublicCampaignPage() {
 
   const processedContributionIds = useRef<Set<string>>(new Set());
 
+  const [supportCelebration, setSupportCelebration] =
+    useState<SupportCelebration | null>(null);
+
+  const supportCelebrationQueue = useRef<SupportCelebration[]>([]);
+  const supportCelebrationActive = useRef(false);
+
   useEffect(() => {
     if (firstLoad.current) {
       firstLoad.current = false;
@@ -409,6 +421,24 @@ export default function PublicCampaignPage() {
     return () => controller.abort();
   }, [slug]);
 
+  // Display each successful contribution celebration.
+  useEffect(() => {
+    if (!supportCelebration) return;
+
+    const timer = setTimeout(() => {
+      const nextCelebration = supportCelebrationQueue.current.shift() || null;
+
+      if (nextCelebration) {
+        setSupportCelebration(nextCelebration);
+      } else {
+        supportCelebrationActive.current = false;
+        setSupportCelebration(null);
+      }
+    }, 3200);
+
+    return () => clearTimeout(timer);
+  }, [supportCelebration]);
+
   // Real-time crowdfunding updates
   useEffect(() => {
     if (!slug) return;
@@ -465,6 +495,33 @@ export default function PublicCampaignPage() {
             }
 
             processedContributionIds.current.add(contributionKey);
+
+            const donorName =
+              typeof rawContribution.donor_name === "string" &&
+              rawContribution.donor_name.trim()
+                ? rawContribution.donor_name.trim()
+                : "Anonymous supporter";
+
+            const contributionCurrency =
+              typeof rawCampaign.currency === "string"
+                ? rawCampaign.currency
+                : String(rawContribution.currency ?? "");
+
+            const celebration: SupportCelebration = {
+              id: contributionKey,
+              donorName,
+              amount: formatCurrency(
+                String(rawContribution.amount ?? "0"),
+                contributionCurrency,
+              ),
+            };
+
+            if (supportCelebrationActive.current) {
+              supportCelebrationQueue.current.push(celebration);
+            } else {
+              supportCelebrationActive.current = true;
+              setSupportCelebration(celebration);
+            }
 
             const amount = String(rawContribution.amount ?? "0");
             const currency = String(rawContribution.currency ?? "");
@@ -852,6 +909,45 @@ export default function PublicCampaignPage() {
 
   return (
     <main className="relative min-h-screen overflow-x-clip bg-[#F8F7FC] text-[#190D2E]">
+      {supportCelebration && (
+        <div
+          key={supportCelebration.id}
+          className="pointer-events-none fixed inset-0 z-80 flex items-center justify-center px-5"
+          aria-live="polite"
+          role="status"
+        >
+          <div className="support-celebration relative w-full max-w-105 overflow-hidden rounded-[26px] border border-purple-200/70 bg-white/95 p-5 shadow-[0_30px_100px_-20px_rgba(76,29,149,0.45)] backdrop-blur-2xl sm:p-6">
+            <div className="absolute inset-x-0 top-0 h-1 bg-linear-to-r from-purple-400 via-[#8B5CF6] to-purple-300" />
+
+            <div className="flex items-center gap-4">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-linear-to-br from-[#6D28D9] to-[#A78BFA] text-white shadow-lg shadow-purple-500/25">
+                <FiZap size={25} />
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] font-extrabold tracking-[0.18em] text-purple-600 uppercase">
+                  New campaign support
+                </p>
+
+                <p className="mt-1 wrap-break-words font-['Bricolage_Grotesque'] text-lg leading-snug font-extrabold text-[#190D2E] sm:text-xl">
+                  {supportCelebration.donorName}
+                  <span className="font-semibold text-gray-500"> sent </span>
+                  <span className="text-purple-700">
+                    {supportCelebration.amount}
+                  </span>
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-4 flex items-center gap-2 border-t border-purple-100 pt-3">
+              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+              <p className="text-xs font-semibold text-gray-500">
+                Contribution received successfully
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
       <style>{`
 @keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
 @keyframes modalIn {
@@ -887,6 +983,45 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
 @keyframes arrowNudge {
 0%, 100% { transform: translateX(0) }
 50% { transform: translateX(4px) }
+}
+
+@keyframes supportCelebrationIn {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.72);
+    filter: blur(8px);
+  }
+
+  12% {
+    opacity: 1;
+    transform: translateY(0) scale(1.06);
+    filter: blur(0);
+  }
+
+  22% {
+    transform: translateY(0) scale(1);
+  }
+
+  75% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(-18px) scale(0.96);
+    filter: blur(3px);
+  }
+}
+
+.support-celebration {
+  animation: supportCelebrationIn 3.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .support-celebration {
+    animation: none;
+  }
 }
 .modal-backdrop { animation: fadeIn 0.25s ease both }
 .modal-panel { animation: modalIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) both }
