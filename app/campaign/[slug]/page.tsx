@@ -1,21 +1,15 @@
 "use client";
 
-import CampaignNotActivePage from "@/app/CampaignNotActivePage";
 import Image from "next/image";
-import Link from "next/link";
-import { useParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   FiArrowRight,
-  FiBookOpen,
   FiCalendar,
-  FiChevronDown,
-  FiExternalLink,
-  FiFileText,
-  FiImage,
+  FiCheckCircle,
+  FiChevronRight,
+  FiClock,
   FiMessageCircle,
-  FiSend,
-  FiShield,
+  FiSpeaker,
   FiTrendingUp,
   FiUsers,
   FiX,
@@ -24,1861 +18,714 @@ import {
 
 const API_BASE_URL = "https://api.tippified.com";
 
-interface CampaignGalleryItem {
-  id: number;
-  image_url: string;
-  caption: string | null;
-  display_order: number;
-}
-
-interface CampaignContribution {
-  id: number | string;
-  donor_name: string;
-  amount: string;
-  currency: string;
-  contributed_at: string | null;
-}
+/* ---------- Types ---------- */
 
 interface CampaignAnnouncement {
-  id: number;
+  id?: number;
   message: string;
-  created_at: string;
-  updated_at: string;
+  updated_at?: string;
 }
 
 interface CampaignAnnouncementResponse {
-  announcement: CampaignAnnouncement | null;
+  announcement: CampaignAnnouncement;
 }
 
-interface SupportCelebration {
-  id: string;
-  donorName: string;
-  amount: string;
-}
-
-interface CampaignCommentReply {
-  id: number;
-  name: string;
-  message: string;
+interface ContributionItem {
+  id: number | string;
+  donor_name: string;
+  amount: string | number;
+  currency: string;
   created_at: string;
-}
-
-interface CampaignComment {
-  id: number;
-  name: string;
-  message: string;
-  created_at: string;
-  replies: CampaignCommentReply[];
-}
-
-interface CampaignCommentsResponse {
-  success: boolean;
-  comments: CampaignComment[];
-}
-
-interface CampaignCommentPostResponse {
-  success: boolean;
-  message: string;
-  comment: CampaignComment | CampaignCommentReply;
-}
-
-interface CampaignResponse {
-  success: boolean;
-  campaign: {
-    id: number;
-    name: string;
-    slug: string;
-    status: string;
-    about: string;
-    category: string | null;
-    location: string | null;
-    target_amount: string;
-    total_raised: string;
-    currency: string;
-    banner_url: string | null;
-    start_date: string | null;
-    end_date: string | null;
-    organisation: {
-      name: string | null;
-    };
-  };
-  fundraising: {
-    target_amount: string;
-    total_raised: string;
-    currency: string;
-    progress_percentage: string;
-    contributor_count: number;
-  };
-  gallery: CampaignGalleryItem[];
-  recent_contributions: CampaignContribution[];
-  latest_contribution: CampaignContribution | null;
-  subscription_active: boolean;
-  can_receive_contributions: boolean;
+  is_anonymous?: boolean;
   message?: string;
 }
 
-function formatCurrency(amount: string | number, currency: string): string {
-  const n = Number(amount);
-  if (!Number.isFinite(n)) return `${currency} 0`;
+interface CommentItem {
+  id: number | string;
+  author_name: string;
+  message: string;
+  created_at: string;
+}
 
+interface Props {
+  campaignId: string | number;
+  campaignName: string;
+  bannerUrl: string | null;
+  initialAnnouncement?: CampaignAnnouncement | null;
+  contributions: ContributionItem[];
+  comments: CommentItem[];
+}
+
+function formatCurrency(amount: string | number, currency: string): string {
+  const value = Number(amount);
+  if (!Number.isFinite(value)) return `${currency} 0`;
   try {
     return new Intl.NumberFormat("en-NG", {
       style: "currency",
       currency,
-      maximumFractionDigits: 2,
-    }).format(n);
+      maximumFractionDigits: 0,
+    }).format(value);
   } catch {
-    return `${currency} ${n.toLocaleString("en-NG")}`;
+    return `${currency} ${value.toLocaleString("en-NG")}`;
   }
 }
 
-function formatDate(date: string | null): string {
-  if (!date) return "Date unavailable";
-
-  const d = new Date(date);
-
-  if (Number.isNaN(d.getTime())) return "Date unavailable";
-
-  return new Intl.DateTimeFormat("en-NG", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(d);
-}
-
-function formatCommentDate(date: string): string {
-  const d = new Date(date);
-
-  if (Number.isNaN(d.getTime())) return "Date unavailable";
-
+function formatDate(value: string): string {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return value;
   return new Intl.DateTimeFormat("en-NG", {
     day: "numeric",
     month: "short",
     year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
   }).format(d);
 }
 
-function formatToday(): string {
-  return new Intl.DateTimeFormat("en-NG", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  }).format(new Date());
+function formatTimeAgo(value: string): string {
+  const d = new Date(value).getTime();
+  if (Number.isNaN(d)) return "";
+  const diff = Date.now() - d;
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return "Just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days}d ago`;
+  return formatDate(value);
 }
 
-function slugifyOrg(name: string): string {
-  return name
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
-}
+/* ---------- Component ---------- */
 
-function useAnimatedNumber(target: number): number {
-  const [display, setDisplay] = useState(target);
-  const prev = useRef(target);
-
-  useEffect(() => {
-    const from = prev.current;
-
-    if (from === target) return;
-
-    let raf = 0;
-    const start = performance.now();
-    const duration = 900;
-
-    const tick = (now: number) => {
-      const p = Math.min((now - start) / duration, 1);
-      const eased = 1 - Math.pow(1 - p, 3);
-
-      setDisplay(from + (target - from) * eased);
-
-      if (p < 1) {
-        raf = requestAnimationFrame(tick);
-      } else {
-        prev.current = target;
-      }
-    };
-
-    raf = requestAnimationFrame(tick);
-
-    return () => cancelAnimationFrame(raf);
-  }, [target]);
-
-  return display;
-}
-
-function getApiErrorMessage(data: unknown): string {
-  if (!data || typeof data !== "object") {
-    return "Something went wrong. Please try again.";
-  }
-
-  const response = data as Record<string, unknown>;
-
-  if (typeof response.detail === "string") {
-    return response.detail;
-  }
-
-  if (typeof response.message === "string") {
-    return response.message;
-  }
-
-  if (Array.isArray(response.email) && typeof response.email[0] === "string") {
-    return response.email[0];
-  }
-
-  if (
-    response.email &&
-    typeof response.email === "object" &&
-    "0" in response.email
-  ) {
-    const emailErrors = response.email as Record<string, unknown>;
-
-    if (typeof emailErrors["0"] === "string") {
-      return emailErrors["0"];
-    }
-  }
-
-  if (Array.isArray(response.non_field_errors)) {
-    const firstError = response.non_field_errors[0];
-
-    if (typeof firstError === "string") {
-      return firstError;
-    }
-  }
-
-  if (Array.isArray(response.message)) {
-    const firstError = response.message[0];
-
-    if (typeof firstError === "string") {
-      return firstError;
-    }
-  }
-
-  return "Something went wrong. Please check your details and try again.";
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-function getCampaignWebSocketUrl(slug: string): string {
-  const encodedSlug = encodeURIComponent(slug);
-
-  return `wss://api.tippified.com/ws/crowdfunding/${encodedSlug}/`;
-}
-
-export default function PublicCampaignPage() {
-  const params = useParams<{ slug: string }>();
-  const slug = params.slug;
-
-  const [campaign, setCampaign] = useState<CampaignResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  const [aboutOpen, setAboutOpen] = useState(false);
-  const [aboutCollapsed, setAboutCollapsed] = useState(false);
-  const [docsOpen, setDocsOpen] = useState(false);
-  const [selectedDoc, setSelectedDoc] = useState(0);
-
-  // Campaign comments
-  const [comments, setComments] = useState<CampaignComment[]>([]);
-  const [commentsLoading, setCommentsLoading] = useState(true);
-  const [commentsError, setCommentsError] = useState("");
-
-  const [commentEmail, setCommentEmail] = useState("");
-  const [commentText, setCommentText] = useState("");
-
-  const [replyingTo, setReplyingTo] = useState<number | null>(null);
-
-  const [commentSubmitting, setCommentSubmitting] = useState(false);
-
-  const [bump, setBump] = useState(false);
-
-  const targetRaised = campaign ? Number(campaign.fundraising.total_raised) : 0;
-
-  const animatedRaised = useAnimatedNumber(targetRaised);
-  const firstLoad = useRef(true);
-
-  const processedContributionIds = useRef<Set<string>>(new Set());
+export default function OrganizerAnnouncementHistory({
+  campaignId,
+  campaignName,
+  bannerUrl,
+  initialAnnouncement,
+  contributions,
+  comments,
+}: Props) {
   const [announcement, setAnnouncement] = useState<CampaignAnnouncement | null>(
-    null,
+    initialAnnouncement ?? null,
+  );
+  const [announcementMessage, setAnnouncementMessage] = useState(
+    initialAnnouncement?.message ?? "",
+  );
+  const [announcementSaving, setAnnouncementSaving] = useState(false);
+  const [announcementError, setAnnouncementError] = useState("");
+  const [announcementSuccess, setAnnouncementSuccess] = useState("");
+
+  const [showHistory, setShowHistory] = useState(false);
+  const [historyTab, setHistoryTab] = useState<"contributions" | "comments">(
+    "contributions",
+  );
+  const [modalMounted, setModalMounted] = useState(false);
+
+  const recentContributions = useMemo(
+    () => contributions.slice(0, 5),
+    [contributions],
+  );
+  const recentComments = useMemo(() => comments.slice(0, 5), [comments]);
+
+  const totalRaised = useMemo(
+    () => contributions.reduce((sum, c) => sum + Number(c.amount || 0), 0),
+    [contributions],
   );
 
-  const [supportCelebration, setSupportCelebration] =
-    useState<SupportCelebration | null>(null);
-
-  const supportCelebrationQueue = useRef<SupportCelebration[]>([]);
-  const supportCelebrationActive = useRef(false);
-
+  // Lock scroll when modal is open + mount animation
   useEffect(() => {
-    if (firstLoad.current) {
-      firstLoad.current = false;
+    if (showHistory) {
+      setModalMounted(false);
+      const t = requestAnimationFrame(() => setModalMounted(true));
+      document.body.style.overflow = "hidden";
+      return () => {
+        clearTimeout(t as unknown as number);
+        document.body.style.overflow = "";
+      };
+    }
+    document.body.style.overflow = "";
+  }, [showHistory]);
+
+  // Close on Escape
+  useEffect(() => {
+    if (!showHistory) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShowHistory(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showHistory]);
+
+  const openHistory = (tab: "contributions" | "comments") => {
+    setHistoryTab(tab);
+    setShowHistory(true);
+  };
+
+  /* --- Your exact save logic, kept --- */
+  const handleSaveAnnouncement = async (
+    event: React.FormEvent<HTMLFormElement>,
+  ) => {
+    event.preventDefault();
+
+    const message = announcementMessage.trim();
+
+    if (!message) {
+      setAnnouncementError("Please enter an announcement.");
       return;
     }
 
-    setBump(true);
-
-    const t = setTimeout(() => setBump(false), 700);
-
-    return () => clearTimeout(t);
-  }, [targetRaised]);
-
-  // Fetch campaign
-  useEffect(() => {
-    const controller = new AbortController();
-
-    const fetchCampaign = async (silent = false) => {
-      try {
-        if (!silent) {
-          setLoading(true);
-          setError("");
-        }
-
-        const res = await fetch(
-          `${API_BASE_URL}/api/crowdfunding/public/campaigns/${encodeURIComponent(slug)}/`,
-          {
-            signal: controller.signal,
-            cache: "no-store",
-          },
-        );
-
-        const data = (await res.json()) as CampaignResponse & {
-          detail?: string;
-        };
-
-        if (!res.ok || !data.success) {
-          throw new Error(data.detail || "Unable to load this campaign.");
-        }
-
-        setCampaign(data);
-      } catch (err) {
-        if (err instanceof Error && err.name === "AbortError") return;
-
-        if (!silent) {
-          setError(
-            err instanceof Error ? err.message : "Something went wrong.",
-          );
-        }
-      } finally {
-        if (!silent && !controller.signal.aborted) {
-          setLoading(false);
-        }
-      }
-    };
-
-    if (slug) {
-      fetchCampaign(false);
-
-      const interval = setInterval(() => fetchCampaign(true), 12000);
-
-      return () => {
-        clearInterval(interval);
-        controller.abort();
-      };
-    }
-
-    return () => controller.abort();
-  }, [slug]);
-
-  // Fetch the latest campaign announcement
-  useEffect(() => {
-    if (!slug) return;
-
-    const controller = new AbortController();
-
-    const fetchAnnouncement = async () => {
-      try {
-        const res = await fetch(
-          `${API_BASE_URL}/api/crowdfunding/campaigns/${encodeURIComponent(slug)}/announcement/`,
-          {
-            method: "GET",
-            signal: controller.signal,
-            cache: "no-store",
-          },
-        );
-
-        if (!res.ok) {
-          throw new Error("Unable to load campaign announcement.");
-        }
-
-        const data = (await res.json()) as CampaignAnnouncementResponse;
-
-        setAnnouncement(data.announcement);
-      } catch (err) {
-        if (err instanceof Error && err.name === "AbortError") return;
-
-        console.error("Unable to load campaign announcement:", err);
-      }
-    };
-
-    void fetchAnnouncement();
-
-    return () => controller.abort();
-  }, [slug]);
-
-  // Fetch campaign comments
-  useEffect(() => {
-    if (!slug) return;
-
-    const controller = new AbortController();
-
-    const fetchComments = async () => {
-      try {
-        setCommentsLoading(true);
-        setCommentsError("");
-
-        const res = await fetch(
-          `${API_BASE_URL}/api/crowdfunding/public/campaigns/${encodeURIComponent(slug)}/comments/`,
-          {
-            method: "GET",
-            signal: controller.signal,
-            cache: "no-store",
-          },
-        );
-
-        const data = (await res.json()) as CampaignCommentsResponse & {
-          detail?: string;
-        };
-
-        if (!res.ok || !data.success) {
-          throw new Error(data.detail || "Unable to load campaign comments.");
-        }
-
-        setComments(data.comments || []);
-      } catch (err) {
-        if (err instanceof Error && err.name === "AbortError") return;
-
-        setCommentsError(
-          err instanceof Error
-            ? err.message
-            : "Unable to load campaign comments.",
-        );
-      } finally {
-        if (!controller.signal.aborted) {
-          setCommentsLoading(false);
-        }
-      }
-    };
-
-    fetchComments();
-
-    return () => controller.abort();
-  }, [slug]);
-
-  // Display each successful contribution celebration.
-  useEffect(() => {
-    if (!supportCelebration) return;
-
-    const timer = setTimeout(() => {
-      const nextCelebration = supportCelebrationQueue.current.shift() || null;
-
-      if (nextCelebration) {
-        setSupportCelebration(nextCelebration);
-      } else {
-        supportCelebrationActive.current = false;
-        setSupportCelebration(null);
-      }
-    }, 3200);
-
-    return () => clearTimeout(timer);
-  }, [supportCelebration]);
-
-  // Real-time crowdfunding updates
-  useEffect(() => {
-    if (!slug) return;
-
-    let socket: WebSocket | null = null;
-    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
-    let reconnectDelay = 1500;
-    let disposed = false;
-
-    const connect = () => {
-      if (disposed) return;
-
-      socket = new WebSocket(getCampaignWebSocketUrl(slug));
-
-      socket.onopen = () => {
-        reconnectDelay = 1500;
-      };
-
-      socket.onmessage = (message) => {
-        try {
-          const parsed: unknown = JSON.parse(message.data);
-
-          if (!isRecord(parsed)) return;
-
-          const event = parsed.event;
-          const data = parsed.data;
-
-          if (typeof event !== "string" || !isRecord(data)) return;
-
-          // -----------------------------------------
-          // NEW SUCCESSFUL CONTRIBUTION
-          // -----------------------------------------
-          if (event === "contribution.created") {
-            const rawContribution = data.contribution;
-            const rawCampaign = data.campaign;
-
-            if (!isRecord(rawContribution) || !isRecord(rawCampaign)) {
-              return;
-            }
-
-            const contributionId = rawContribution.id;
-
-            if (
-              typeof contributionId !== "number" &&
-              typeof contributionId !== "string"
-            ) {
-              return;
-            }
-
-            const contributionKey = String(contributionId);
-
-            if (processedContributionIds.current.has(contributionKey)) {
-              return;
-            }
-
-            processedContributionIds.current.add(contributionKey);
-
-            const donorName =
-              typeof rawContribution.donor_name === "string" &&
-              rawContribution.donor_name.trim()
-                ? rawContribution.donor_name.trim()
-                : "Anonymous supporter";
-
-            const contributionCurrency =
-              typeof rawCampaign.currency === "string"
-                ? rawCampaign.currency
-                : String(rawContribution.currency ?? "");
-
-            const celebration: SupportCelebration = {
-              id: contributionKey,
-              donorName,
-              amount: formatCurrency(
-                String(rawContribution.amount ?? "0"),
-                contributionCurrency,
-              ),
-            };
-
-            if (supportCelebrationActive.current) {
-              supportCelebrationQueue.current.push(celebration);
-            } else {
-              supportCelebrationActive.current = true;
-              setSupportCelebration(celebration);
-            }
-
-            const amount = String(rawContribution.amount ?? "0");
-            const currency = String(rawContribution.currency ?? "");
-
-            const newContribution: CampaignContribution = {
-              id: contributionId,
-              donor_name:
-                typeof rawContribution.donor_name === "string" &&
-                rawContribution.donor_name.trim()
-                  ? rawContribution.donor_name
-                  : "Anonymous supporter",
-              amount,
-              currency,
-              contributed_at:
-                typeof rawContribution.paid_at === "string"
-                  ? rawContribution.paid_at
-                  : null,
-            };
-
-            setCampaign((previous) => {
-              if (!previous) return previous;
-
-              const oldRaised = Number(previous.fundraising.total_raised);
-
-              const newRaised =
-                typeof rawCampaign.total_raised === "string" ||
-                typeof rawCampaign.total_raised === "number"
-                  ? Number(rawCampaign.total_raised)
-                  : oldRaised + Number(amount);
-
-              const target = Number(previous.fundraising.target_amount);
-
-              const progress = target > 0 ? (newRaised / target) * 100 : 0;
-
-              const contributorCount =
-                previous.fundraising.contributor_count + 1;
-
-              const campaignCurrency =
-                typeof rawCampaign.currency === "string"
-                  ? rawCampaign.currency
-                  : previous.fundraising.currency;
-
-              const updatedContribution = {
-                ...newContribution,
-                currency: campaignCurrency,
-              };
-
-              const recentContributions = [
-                updatedContribution,
-                ...previous.recent_contributions.filter(
-                  (item) => String(item.id) !== contributionKey,
-                ),
-              ].slice(0, 10);
-
-              return {
-                ...previous,
-
-                campaign: {
-                  ...previous.campaign,
-                  total_raised: String(newRaised),
-                },
-
-                fundraising: {
-                  ...previous.fundraising,
-                  total_raised: String(newRaised),
-                  progress_percentage: String(progress),
-                  contributor_count: contributorCount,
-                },
-
-                recent_contributions: recentContributions,
-                latest_contribution: updatedContribution,
-              };
-            });
-
-            return;
-          }
-
-          if (event === "announcement.updated") {
-            const rawAnnouncement = data.announcement;
-
-            if (!isRecord(rawAnnouncement)) return;
-
-            const id = rawAnnouncement.id;
-            const message = rawAnnouncement.message;
-            const createdAt = rawAnnouncement.created_at;
-            const updatedAt = rawAnnouncement.updated_at;
-
-            if (
-              typeof id !== "number" ||
-              typeof message !== "string" ||
-              typeof createdAt !== "string" ||
-              typeof updatedAt !== "string"
-            ) {
-              return;
-            }
-
-            setAnnouncement({
-              id,
-              message,
-              created_at: createdAt,
-              updated_at: updatedAt,
-            });
-
-            return;
-          }
-
-          // -----------------------------------------
-          // NEW COMMENT OR REPLY
-          // -----------------------------------------
-          if (
-            event === "comment.created" ||
-            event === "comment.reply.created"
-          ) {
-            const rawComment = data.comment;
-
-            if (!isRecord(rawComment)) return;
-
-            const commentId = rawComment.id;
-            const name = rawComment.name;
-            const messageText = rawComment.message;
-            const createdAt = rawComment.created_at;
-
-            if (
-              typeof commentId !== "number" ||
-              typeof name !== "string" ||
-              typeof messageText !== "string" ||
-              typeof createdAt !== "string"
-            ) {
-              return;
-            }
-
-            const parentId =
-              typeof data.parent_id === "number" ? data.parent_id : null;
-
-            if (parentId !== null || event === "comment.reply.created") {
-              if (parentId === null) return;
-
-              const newReply: CampaignCommentReply = {
-                id: commentId,
-                name,
-                message: messageText,
-                created_at: createdAt,
-              };
-
-              setComments((previous) =>
-                previous.map((comment) => {
-                  if (comment.id !== parentId) return comment;
-
-                  const alreadyExists = comment.replies.some(
-                    (reply) => reply.id === commentId,
-                  );
-
-                  if (alreadyExists) return comment;
-
-                  return {
-                    ...comment,
-                    replies: [...comment.replies, newReply],
-                  };
-                }),
-              );
-
-              return;
-            }
-
-            const newComment: CampaignComment = {
-              id: commentId,
-              name,
-              message: messageText,
-              created_at: createdAt,
-              replies: [],
-            };
-
-            setComments((previous) => {
-              const alreadyExists = previous.some(
-                (comment) => comment.id === commentId,
-              );
-
-              if (alreadyExists) return previous;
-
-              return [newComment, ...previous];
-            });
-          }
-        } catch (error) {
-          console.error(
-            "Unable to process crowdfunding WebSocket event:",
-            error,
-          );
-        }
-      };
-
-      socket.onclose = () => {
-        if (disposed) return;
-
-        reconnectTimer = setTimeout(() => {
-          connect();
-        }, reconnectDelay);
-
-        reconnectDelay = Math.min(reconnectDelay * 2, 15000);
-      };
-
-      socket.onerror = () => {
-        socket?.close();
-      };
-    };
-
-    connect();
-
-    return () => {
-      disposed = true;
-
-      if (reconnectTimer) {
-        clearTimeout(reconnectTimer);
-      }
-
-      socket?.close();
-    };
-  }, [slug]);
-
-  // Submit a comment or reply
-  const submitComment = async () => {
-    const email = commentEmail.trim();
-    const message = commentText.trim();
-
-    if (!email || !message || commentSubmitting) return;
-
-    if (!slug) {
-      setCommentsError("Unable to identify this campaign.");
+    if (message.length > 500) {
+      setAnnouncementError("Announcement cannot exceed 500 characters.");
       return;
     }
 
     try {
-      setCommentSubmitting(true);
-      setCommentsError("");
+      setAnnouncementSaving(true);
+      setAnnouncementError("");
+      setAnnouncementSuccess("");
 
-      const payload: {
-        email: string;
-        message: string;
-        parent?: number;
-      } = {
-        email,
-        message,
-      };
-
-      if (replyingTo !== null) {
-        payload.parent = replyingTo;
-      }
-
-      const res = await fetch(
-        `${API_BASE_URL}/api/crowdfunding/public/campaigns/${encodeURIComponent(slug)}/comments/`,
+      const csrfResponse = await fetch(
+        `${API_BASE_URL}/api/crowdfunding/csrf/`,
         {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(payload),
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
         },
       );
 
-      const data = (await res.json()) as
-        | CampaignCommentPostResponse
-        | Record<string, unknown>;
+      const csrfData = (await csrfResponse.json()) as {
+        csrfToken?: unknown;
+      };
 
-      if (!res.ok) {
-        throw new Error(getApiErrorMessage(data));
+      if (!csrfResponse.ok || typeof csrfData.csrfToken !== "string") {
+        throw new Error("Unable to obtain CSRF protection token.");
       }
 
-      const responseData = data as CampaignCommentPostResponse;
-
-      if (!responseData.success || !responseData.comment) {
-        throw new Error("Unable to post your comment. Please try again.");
-      }
-
-      if (replyingTo !== null) {
-        const newReply = responseData.comment as CampaignCommentReply;
-
-        setComments((previous) =>
-          previous.map((comment) =>
-            comment.id === replyingTo
-              ? {
-                  ...comment,
-                  replies: [...(comment.replies || []), newReply],
-                }
-              : comment,
-          ),
-        );
-      } else {
-        const newComment = responseData.comment as CampaignComment;
-
-        setComments((previous) => [
-          {
-            ...newComment,
-            replies: newComment.replies || [],
+      const response = await fetch(
+        `${API_BASE_URL}/api/crowdfunding/my-campaigns/${campaignId}/announcement/`,
+        {
+          method: "PUT",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfData.csrfToken,
           },
-          ...previous,
-        ]);
+          body: JSON.stringify({ message }),
+        },
+      );
+
+      const data = (await response.json()) as CampaignAnnouncementResponse;
+
+      if (!response.ok || !data.announcement) {
+        throw new Error("Unable to publish your announcement.");
       }
 
-      setCommentEmail("");
-      setCommentText("");
-      setReplyingTo(null);
-    } catch (err) {
-      setCommentsError(
+      setAnnouncement(data.announcement);
+      setAnnouncementMessage(data.announcement.message);
+      setAnnouncementSuccess("Your announcement has been published.");
+    } catch (err: unknown) {
+      setAnnouncementError(
         err instanceof Error
           ? err.message
-          : "Unable to post your comment. Please try again.",
+          : "Something went wrong while publishing your announcement.",
       );
     } finally {
-      setCommentSubmitting(false);
+      setAnnouncementSaving(false);
     }
   };
 
-  const cancelReply = () => {
-    setReplyingTo(null);
-    setCommentEmail("");
-    setCommentText("");
-    setCommentsError("");
-  };
-
-  const totalComments = comments.reduce(
-    (total, comment) => total + 1 + (comment.replies?.length || 0),
-    0,
-  );
-
-  useEffect(() => {
-    const open = aboutOpen || docsOpen;
-
-    document.body.style.overflow = open ? "hidden" : "";
-
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setAboutOpen(false);
-        setDocsOpen(false);
-      }
-    };
-
-    if (open) window.addEventListener("keydown", onKey);
-
-    return () => {
-      document.body.style.overflow = "";
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [aboutOpen, docsOpen]);
-
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F8F7FC] px-5">
-        <div className="w-full max-w-sm rounded-[28px] bg-white p-8 text-center shadow-sm ring-1 ring-purple-100">
-          <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-purple-100 border-t-purple-600" />
-          <p className="mt-4 text-sm font-semibold text-purple-700">
-            Loading live campaign...
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  if (error || !campaign) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F8F7FC] px-5">
-        <div className="max-w-md rounded-[28px] bg-white p-8 text-center shadow-sm ring-1 ring-purple-100">
-          <h1 className="font-['Bricolage_Grotesque'] text-xl font-bold text-[#190D2E]">
-            Campaign unavailable
-          </h1>
-          <p className="mt-2 text-sm leading-6 text-gray-500">
-            {error || "Campaign not found."}
-          </p>
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="mt-6 rounded-xl bg-purple-700 px-5 py-3 text-sm font-semibold text-white"
-          >
-            Try again
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  const current = campaign.campaign;
-  const fund = campaign.fundraising;
-
-  if (current.status === "approved") {
-    return <CampaignNotActivePage campaign={current} />;
-  }
-
-  if (current.status !== "active") {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F8F7FC] px-5">
-        <p className="text-center text-sm text-gray-600">
-          This campaign is currently unavailable.
-        </p>
-      </div>
-    );
-  }
-
-  const raised = Number(fund.total_raised);
-  const target = Number(fund.target_amount);
-  const raw = Number(fund.progress_percentage);
-  const progress = Number.isFinite(raw) ? Math.max(0, raw) : 0;
-  const barWidth = Math.min(progress, 100);
-  const count = fund.contributor_count || 0;
-  const gallery = campaign.gallery || [];
-  const contributions = campaign.recent_contributions || [];
-  const orgName = current.organisation?.name || "Campaign organiser";
-  const orgHref = `/organisations/${slugifyOrg(orgName)}`;
-
-  const contributeHref = `/campaign/${slug}/contribute`;
-  const remaining = Math.max(target - raised, 0);
-  const canContribute = campaign.can_receive_contributions;
-
-  const unavailableMsg =
-    campaign.message ||
-    "Contributions are currently unavailable for this campaign.";
-
   return (
-    <main className="relative min-h-screen overflow-x-clip bg-[#F8F7FC] text-[#190D2E]">
-      {supportCelebration && (
-        <div
-          key={supportCelebration.id}
-          className="pointer-events-none fixed inset-0 z-80 flex items-center justify-center px-5"
-          aria-live="polite"
-          role="status"
-        >
-          <div className="support-celebration relative w-full max-w-105 overflow-hidden rounded-[26px] border border-purple-200/70 bg-white/95 p-5 shadow-[0_30px_100px_-20px_rgba(76,29,149,0.45)] backdrop-blur-2xl sm:p-6">
-            <div className="absolute inset-x-0 top-0 h-1 bg-linear-to-r from-purple-400 via-[#8B5CF6] to-purple-300" />
-
-            <div className="flex items-center gap-4">
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-linear-to-br from-[#6D28D9] to-[#A78BFA] text-white shadow-lg shadow-purple-500/25">
-                <FiZap size={25} />
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <p className="text-[10px] font-extrabold tracking-[0.18em] text-purple-600 uppercase">
-                  New campaign support
-                </p>
-
-                <p className="mt-1 wrap-break-words font-['Bricolage_Grotesque'] text-lg leading-snug font-extrabold text-[#190D2E] sm:text-xl">
-                  {supportCelebration.donorName}
-                  <span className="font-semibold text-gray-500"> sent </span>
-                  <span className="text-purple-700">
-                    {supportCelebration.amount}
-                  </span>
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-4 flex items-center gap-2 border-t border-purple-100 pt-3">
-              <span className="h-2 w-2 rounded-full bg-emerald-500" />
-              <p className="text-xs font-semibold text-gray-500">
-                Contribution received successfully
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
+    <main className="relative min-h-screen overflow-x-hidden bg-[#F8F7FC] text-[#190D2E]">
       <style>{`
 @keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
-@keyframes modalIn {
-from { opacity: 0; transform: translateY(18px) scale(0.97) }
-to { opacity: 1; transform: translateY(0) scale(1) }
-}
-@keyframes shimmer {
-from { transform: translateX(-100%) }
-to { transform: translateX(220%) }
-}
-@keyframes pulseDot {
-0%, 100% { transform: scale(1); opacity: 1 }
-50% { transform: scale(1.5); opacity: 0.5 }
-}
-@keyframes breathe {
-0%, 100% {
-transform: scale(1);
-box-shadow: 0 18px 36px -12px rgba(109,40,217,0.65), 0 0 0 0 rgba(109,40,217,0.35);
-}
-50% {
-transform: scale(1.035);
-box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0);
-}
-}
-@keyframes breatheRing {
-0% { transform: scale(1); opacity: 0.55 }
-100% { transform: scale(1.28); opacity: 0 }
-}
-@keyframes shineSweep {
-0% { transform: translateX(-140%) skewX(-18deg) }
-55%, 100% { transform: translateX(240%) skewX(-18deg) }
-}
-@keyframes arrowNudge {
-0%, 100% { transform: translateX(0) }
-50% { transform: translateX(4px) }
-}
-
-@keyframes supportCelebrationIn {
-  0% {
-    opacity: 0;
-    transform: translateY(18px) scale(0.72);
-    filter: blur(8px);
-  }
-
-  12% {
-    opacity: 1;
-    transform: translateY(0) scale(1.06);
-    filter: blur(0);
-  }
-
-  22% {
-    transform: translateY(0) scale(1);
-  }
-
-  75% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-
-  100% {
-    opacity: 0;
-    transform: translateY(-18px) scale(0.96);
-    filter: blur(3px);
-  }
-}
-
-.support-celebration {
-  animation: supportCelebrationIn 3.2s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .support-celebration {
-    animation: none;
-  }
-}
-.modal-backdrop { animation: fadeIn 0.25s ease both }
-.modal-panel { animation: modalIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) both }
-.progress-shimmer { animation: shimmer 2.2s ease-in-out infinite }
+@keyframes riseIn { from { opacity: 0; transform: translateY(14px) } to { opacity: 1; transform: translateY(0) } }
+@keyframes modalIn { from { opacity: 0; transform: translateY(28px) scale(0.98) } to { opacity: 1; transform: translateY(0) scale(1) } }
+@keyframes tabIn { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: translateY(0) } }
+@keyframes pulseDot { 0%,100% { transform: scale(1); opacity: 1 } 50% { transform: scale(1.5); opacity: .5 } }
+.anim-fade { animation: fadeIn .25s ease both }
+.anim-rise { animation: riseIn .45s cubic-bezier(.22,1,.36,1) both }
+.anim-rise-1 { animation: riseIn .45s .05s cubic-bezier(.22,1,.36,1) both }
+.anim-rise-2 { animation: riseIn .45s .1s cubic-bezier(.22,1,.36,1) both }
+.anim-rise-3 { animation: riseIn .45s .15s cubic-bezier(.22,1,.36,1) both }
+.anim-modal { animation: modalIn .38s cubic-bezier(.22,1,.36,1) both }
+.anim-tab { animation: tabIn .3s ease both }
 .live-dot { animation: pulseDot 1.6s ease-in-out infinite }
-.contribute-breathe { animation: breathe 2.4s ease-in-out infinite }
-.contribute-ring { animation: breatheRing 2.4s ease-out infinite }
-.contribute-shine { animation: shineSweep 2.8s ease-in-out infinite }
-.contribute-arrow { animation: arrowNudge 1.8s ease-in-out infinite }
 @media (prefers-reduced-motion: reduce) {
-.contribute-breathe, .contribute-ring, .contribute-shine, .contribute-arrow { animation: none }
+.anim-fade,.anim-rise,.anim-rise-1,.anim-rise-2,.anim-rise-3,.anim-modal,.anim-tab,.live-dot { animation: none }
 }
 `}</style>
 
-      <div className="pointer-events-none absolute -top-24 left-1/2 h-72 w-180 -translate-x-1/2 rounded-full bg-purple-200/40 blur-3xl" />
-
-      {/* 1 - STICKY LIVE TOTAL */}
-      <div className="sticky top-0 z-50 border-b border-purple-100/80 bg-white/85 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-215 items-center justify-between gap-4 px-5 py-3 sm:px-6">
-          <div className="min-w-0">
-            <p className="flex items-center gap-2 text-[11px] font-bold tracking-[0.14em] text-purple-600 uppercase">
+      <div className="mx-auto w-full max-w-5xl px-5 pt-5 pb-10 sm:px-6">
+        {/* Header */}
+        <div className="anim-rise flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="flex items-center gap-2 text-xs font-bold tracking-[0.14em] text-purple-600 uppercase">
               <span className="relative flex h-2 w-2">
                 <span className="live-dot absolute h-full w-full rounded-full bg-purple-600" />
                 <span className="relative h-2 w-2 rounded-full bg-purple-700" />
               </span>
-              Live total raised
+              Organizer studio
             </p>
-            <p
-              className={`mt-0.5 truncate font-['Bricolage_Grotesque'] text-[30px] leading-none font-extrabold tracking-tight transition-transform duration-300 sm:text-[38px] ${
-                bump ? "scale-[1.03]" : "scale-100"
-              }`}
-            >
-              <span className="bg-linear-to-r from-[#6D28D9] to-[#A78BFA] bg-clip-text text-transparent">
-                {formatCurrency(animatedRaised, fund.currency)}
-              </span>
-            </p>
+            <h1 className="mt-1 font-['Bricolage_Grotesque'] text-[28px] leading-tight font-extrabold sm:text-[32px]">
+              {campaignName}
+            </h1>
           </div>
-          <div className="flex shrink-0 flex-col items-end gap-1.5">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-100 px-3 py-1.5 text-xs font-bold text-purple-700">
-              <FiZap size={13} />
-              LIVE
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-sm font-bold text-gray-600 shadow-sm ring-1 ring-purple-100">
+              <FiUsers size={15} className="text-purple-600" />
+              {contributions.length} supporters
             </span>
-            <span className="hidden text-[11px] font-medium text-gray-400 sm:block">
-              {count.toLocaleString("en-NG")} contributors
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-700 px-3.5 py-2 text-sm font-bold text-white shadow-md shadow-purple-600/25">
+              <FiTrendingUp size={15} />
+              {formatCurrency(totalRaised, contributions[0]?.currency || "NGN")}
             </span>
           </div>
         </div>
-        {/* ORGANIZER ANNOUNCEMENT - STICKY */}
-        {announcement && (
-          <div
-            aria-live="polite"
-            className="border-t border-purple-100 bg-purple-50/90"
-          >
-            <div className="mx-auto flex max-w-215 items-start gap-2.5 px-5 py-2.5 sm:px-6">
-              <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-purple-100 text-purple-700">
-                <FiMessageCircle size={14} />
-              </span>
 
+        {/* ===== ANNOUNCEMENT + BANNER — TIGHT GAP ===== */}
+        <div className="mt-5 space-y-4">
+          {/* Announcement */}
+          <section className="anim-rise-1 overflow-hidden rounded-[28px] bg-white shadow-sm ring-1 ring-purple-100">
+            <div className="flex items-start gap-3 p-5 pb-0 sm:p-6 sm:pb-0">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-purple-100 text-purple-700">
+                <FiSpeaker size={20} />
+              </span>
               <div className="min-w-0 flex-1">
-                <p className="text-[10px] font-extrabold tracking-wider text-purple-700 uppercase">
-                  Organizer&apos;s announcement
-                </p>
-
-                <p className="mt-0.5 text-xs leading-5 whitespace-pre-line text-[#190D2E] sm:text-sm">
-                  {announcement.message}
-                </p>
-              </div>
-
-              <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
-            </div>
-          </div>
-        )}
-      </div>
-
-      <div className="relative mx-auto max-w-215 px-5 pt-6 pb-32 sm:px-6"></div>
-
-      <div className="relative mx-auto max-w-215 px-5 pt-6 pb-32 sm:px-6">
-        {/* 2 - CURRENT DATE */}
-        <div className="flex items-center justify-center">
-          <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-[13px] font-semibold text-gray-600 shadow-sm ring-1 ring-purple-100">
-            <FiCalendar className="text-purple-600" size={15} />
-            {formatToday()}
-          </span>
-        </div>
-
-        {/* 3 - BANNER */}
-        <div className="relative mt-5 overflow-hidden rounded-[28px] bg-linear-to-br from-purple-100 via-purple-50 to-[#EDE9FE] shadow-[0_28px_70px_-28px_rgba(109,40,217,0.35)] ring-1 ring-purple-100">
-          <div className="relative aspect-video w-full sm:aspect-16/8">
-            {current.banner_url ? (
-              <Image
-                src={current.banner_url}
-                alt={current.name}
-                fill
-                priority
-                sizes="(max-width: 860px) 100vw, 860px"
-                className="object-cover"
-              />
-            ) : (
-              <div className="flex h-full flex-col items-center justify-center gap-3">
-                <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/90 text-purple-500 shadow-sm">
-                  <FiImage size={24} />
-                </span>
-                <p className="px-6 text-center text-sm font-semibold text-purple-700">
-                  {current.name}
-                </p>
-              </div>
-            )}
-          </div>
-          <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-[#190D2E]/45 via-[#6D28D9]/10 to-transparent" />
-          <div className="absolute bottom-4 left-4">
-            <span className="rounded-full bg-white/90 px-4 py-2 text-xs font-semibold text-purple-700 shadow-sm backdrop-blur">
-              {current.category || "Campaign"}
-            </span>
-          </div>
-        </div>
-
-        {/* 4 - PROGRESS MARKER */}
-        <div className="mt-5 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-purple-100 sm:p-6">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <p className="text-xs font-semibold tracking-wide text-gray-400 uppercase">
-                Progress
-              </p>
-              <p className="mt-1 flex items-center gap-2 font-['Bricolage_Grotesque'] text-2xl font-extrabold">
-                {progress.toFixed(1)}%
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-purple-100 text-purple-700">
-                  <FiTrendingUp size={14} />
-                </span>
-              </p>
-            </div>
-            <p className="text-right text-sm text-gray-500">
-              <span className="font-bold text-[#190D2E]">
-                {formatCurrency(remaining, fund.currency)}
-              </span>{" "}
-              remaining of{" "}
-              <span className="font-bold text-[#190D2E]">
-                {formatCurrency(target, fund.currency)}
-              </span>
-            </p>
-          </div>
-          <div className="relative mt-4 h-3 overflow-hidden rounded-full bg-purple-100">
-            <div
-              className="relative h-full rounded-full bg-linear-to-r from-purple-600 to-purple-400 transition-all duration-700"
-              style={{ width: `${barWidth}%` }}
-            >
-              <span className="progress-shimmer absolute inset-y-0 w-1/2 bg-white/40 blur-sm" />
-            </div>
-          </div>
-          <div className="mt-3 flex items-center justify-between text-xs text-gray-400">
-            <span>{count.toLocaleString("en-NG")} supporters</span>
-            <span>Goal {formatCurrency(target, fund.currency)}</span>
-          </div>
-        </div>
-
-        {/* CONTRIBUTE - HERO BREATHING BUTTON */}
-        <div className="relative mt-5">
-          {canContribute ? (
-            <Link
-              href={contributeHref}
-              className="contribute-breathe group relative flex w-full items-center gap-3 overflow-hidden rounded-[22px] bg-linear-to-r from-[#6D28D9] via-purple-600 to-[#A78BFA] px-5 py-4 text-white"
-            >
-              <span className="contribute-shine pointer-events-none absolute inset-y-0 w-1/3 bg-linear-to-r from-transparent via-white/30 to-transparent" />
-              <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/20 backdrop-blur">
-                <FiZap size={19} />
-              </span>
-              <span className="relative min-w-0 flex-1 text-left">
-                <span className="block font-['Bricolage_Grotesque'] text-[19px] leading-tight font-extrabold">
-                  Contribute Now
-                </span>
-                <span className="mt-0.5 block text-[13px] text-white/80">
-                  Tap to choose your amount
-                </span>
-              </span>
-              <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-purple-700">
-                <FiArrowRight size={17} className="contribute-arrow" />
-              </span>
-            </Link>
-          ) : (
-            <div className="w-full rounded-[22px] bg-purple-100/70 px-5 py-4 text-center ring-1 ring-purple-100">
-              <p className="text-sm font-bold text-purple-700">
-                Contributions paused
-              </p>
-              <p className="mt-1 text-xs leading-5 text-gray-500">
-                {unavailableMsg}
-              </p>
-            </div>
-          )}
-
-          {canContribute && (
-            <span
-              aria-hidden
-              className="contribute-ring pointer-events-none absolute inset-0 rounded-[22px] ring-2 ring-purple-500"
-            />
-          )}
-        </div>
-
-        {/* 5 - TITLE + ABOUT + ORGANIZER */}
-        <div className="mt-7">
-          <h1 className="font-['Bricolage_Grotesque'] text-[30px] leading-[1.12] font-extrabold tracking-tight sm:text-[38px]">
-            {current.name}
-          </h1>
-          <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-stretch">
-            <button
-              type="button"
-              onClick={() => {
-                setAboutCollapsed(false);
-                setAboutOpen(true);
-              }}
-              className="flex flex-1 items-center justify-center gap-2.5 rounded-2xl bg-white px-5 py-4 text-sm font-bold text-purple-700 shadow-sm ring-1 ring-purple-200 transition hover:bg-purple-50 active:scale-[0.99]"
-            >
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-purple-100">
-                <FiBookOpen size={17} />
-              </span>
-              About Campaign
-              <span className="rounded-full bg-purple-100 px-2 py-0.5 text-[11px]">
-                View story
-              </span>
-            </button>
-            <a
-              href={orgHref}
-              className="group flex flex-1 items-center gap-3 rounded-2xl bg-linear-to-br from-[#6D28D9] to-[#A78BFA] p-4 text-white shadow-[0_18px_36px_-16px_rgba(109,40,217,0.7)] transition hover:brightness-105 active:scale-[0.99]"
-            >
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/20 text-lg font-extrabold backdrop-blur">
-                {orgName.charAt(0).toUpperCase()}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[11px] font-bold tracking-[0.12em] text-white/75 uppercase">
-                  Campaign Organizer
-                </span>
-                <span className="mt-0.5 block truncate text-[15px] font-bold">
-                  {orgName}
-                </span>
-              </span>
-              <FiExternalLink
-                size={17}
-                className="shrink-0 text-white/80 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-              />
-            </a>
-          </div>
-        </div>
-
-        {/* 6 - VIEW DOCUMENT */}
-        <button
-          type="button"
-          onClick={() => {
-            setSelectedDoc(0);
-            setDocsOpen(true);
-          }}
-          className="mt-4 flex w-full items-center justify-center gap-2.5 rounded-2xl bg-white px-5 py-4 text-sm font-bold text-[#190D2E] shadow-sm ring-1 ring-purple-100 transition hover:bg-purple-50/70 active:scale-[0.99]"
-        >
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-purple-100 text-purple-700">
-            <FiFileText size={17} />
-          </span>
-          View Document
-          <span className="rounded-full bg-[#190D2E] px-2.5 py-1 text-[11px] font-bold text-white">
-            {gallery.length}
-          </span>
-          <span className="text-xs font-medium text-gray-400">
-            {gallery.length === 1 ? "file" : "files"}
-          </span>
-        </button>
-
-        {/* 7 - CONTRIBUTORS */}
-        <section className="mt-8 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-purple-100 sm:p-6">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-purple-100 text-purple-700">
-                <FiUsers size={17} />
-              </span>
-              <h2 className="font-['Bricolage_Grotesque'] text-lg font-bold">
-                Contributors
-              </h2>
-            </div>
-            <span className="rounded-full bg-purple-50 px-3 py-1 text-xs font-bold text-purple-700">
-              {contributions.length} recent
-            </span>
-          </div>
-          <p className="mt-2 text-sm text-gray-500">
-            Live support from people backing this campaign.
-          </p>
-          {contributions.length > 0 ? (
-            <div className="mt-5 divide-y divide-purple-50">
-              {contributions.map((c) => (
-                <div
-                  key={c.id}
-                  className="flex items-center justify-between gap-3 py-4 first:pt-0 last:pb-0"
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-purple-600 to-purple-400 text-sm font-bold text-white">
-                      {c.donor_name.charAt(0).toUpperCase()}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-['Bricolage_Grotesque'] text-lg font-extrabold">
+                    Organizer announcement
+                  </h2>
+                  {announcement?.updated_at && (
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-400">
+                      <FiClock size={13} />
+                      Updated {formatTimeAgo(announcement.updated_at)}
                     </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-bold text-[#190D2E]">
-                        {c.donor_name}
-                      </p>
-                      <p className="mt-0.5 text-xs text-gray-400">
-                        {formatDate(c.contributed_at)}
-                      </p>
-                    </div>
-                  </div>
-                  <span className="shrink-0 rounded-full bg-purple-50 px-3.5 py-2 text-sm font-extrabold text-purple-700">
-                    {formatCurrency(c.amount, c.currency)}
-                  </span>
+                  )}
                 </div>
-              ))}
-            </div>
-          ) : (
-            <div className="mt-5 rounded-2xl border border-dashed border-purple-200 bg-purple-50/40 px-5 py-8 text-center">
-              <p className="font-semibold text-gray-600">
-                No contributions yet
-              </p>
-              <p className="mt-1 text-sm text-gray-400">
-                Be the first to appear on this live wall.
-              </p>
-            </div>
-          )}
-        </section>
-
-        {/* 8 - COMMENTS AND REPLIES */}
-        <section className="mt-5 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-purple-100 sm:p-6">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-purple-100 text-purple-700">
-                <FiMessageCircle size={17} />
-              </span>
-              <h2 className="font-['Bricolage_Grotesque'] text-lg font-bold">
-                Comments
-              </h2>
-            </div>
-
-            <span className="rounded-full bg-purple-50 px-2.5 py-1 text-xs font-bold text-purple-700">
-              {totalComments}
-            </span>
-          </div>
-
-          <p className="mt-2 text-sm leading-6 text-gray-500">
-            Share encouragement and connect with other people supporting this
-            campaign.
-          </p>
-
-          {/* Comments loading */}
-          {commentsLoading && (
-            <div className="mt-5 flex items-center justify-center gap-2 rounded-2xl bg-purple-50/60 px-4 py-6 text-sm text-purple-600">
-              <span className="h-4 w-4 animate-spin rounded-full border-2 border-purple-200 border-t-purple-600" />
-              Loading comments...
-            </div>
-          )}
-
-          {/* Comments error */}
-          {!commentsLoading && commentsError && comments.length === 0 && (
-            <div className="mt-5 rounded-2xl bg-red-50 px-4 py-4 text-sm leading-6 text-red-600">
-              {commentsError}
-            </div>
-          )}
-
-          {/* Empty comments */}
-          {!commentsLoading && comments.length === 0 && !commentsError && (
-            <p className="mt-5 rounded-2xl bg-purple-50/60 px-4 py-4 text-center text-sm text-gray-500">
-              No comments yet. Share some encouragement for this campaign.
-            </p>
-          )}
-
-          {/* Comments list */}
-          <div className="mt-5 space-y-5">
-            {comments.map((cm) => (
-              <div key={cm.id} className="space-y-3">
-                {/* Original comment */}
-                <div className="flex gap-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-purple-100 text-sm font-bold text-purple-700">
-                    {(cm.name || "S").charAt(0).toUpperCase()}
-                  </span>
-
-                  <div className="min-w-0 flex-1">
-                    <div className="rounded-2xl rounded-tl-md bg-[#F8F7FC] px-4 py-3 ring-1 ring-purple-100/70">
-                      <p className="flex flex-wrap items-center gap-2 text-sm">
-                        <span className="font-bold text-[#190D2E]">
-                          {cm.name}
-                        </span>
-                        <span className="text-xs text-gray-400">
-                          {formatCommentDate(cm.created_at)}
-                        </span>
-                      </p>
-
-                      <p className="mt-1 text-sm leading-6 whitespace-pre-line text-gray-600">
-                        {cm.message}
-                      </p>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setReplyingTo(replyingTo === cm.id ? null : cm.id);
-                        setCommentEmail("");
-                        setCommentText("");
-                        setCommentsError("");
-                      }}
-                      className="mt-2 inline-flex items-center gap-1.5 px-2 text-xs font-bold text-purple-700 transition hover:text-purple-900"
-                    >
-                      <FiMessageCircle size={13} />
-                      {replyingTo === cm.id ? "Cancel reply" : "Reply"}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Replies */}
-                {cm.replies && cm.replies.length > 0 && (
-                  <div className="ml-9 space-y-3 border-l-2 border-purple-100 pl-4 sm:ml-12">
-                    {cm.replies.map((reply) => (
-                      <div key={reply.id} className="flex gap-2.5">
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-purple-50 text-xs font-bold text-purple-700 ring-1 ring-purple-100">
-                          {(reply.name || "S").charAt(0).toUpperCase()}
-                        </span>
-
-                        <div className="min-w-0 flex-1 rounded-2xl rounded-tl-md bg-purple-50/60 px-3.5 py-3 ring-1 ring-purple-100/70">
-                          <p className="flex flex-wrap items-center gap-2 text-sm">
-                            <span className="font-bold text-[#190D2E]">
-                              {reply.name}
-                            </span>
-                            <span className="text-xs text-gray-400">
-                              {formatCommentDate(reply.created_at)}
-                            </span>
-                          </p>
-
-                          <p className="mt-1 text-sm leading-6 whitespace-pre-line text-gray-600">
-                            {reply.message}
-                          </p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {/* Inline reply form */}
-                {replyingTo === cm.id && (
-                  <form
-                    className="ml-9 rounded-2xl border border-purple-100 bg-purple-50/50 p-4 sm:ml-12"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      void submitComment();
-                    }}
-                  >
-                    <p className="text-xs font-bold tracking-wide text-purple-700 uppercase">
-                      Reply to {cm.name}
-                    </p>
-
-                    <input
-                      type="email"
-                      required
-                      autoComplete="email"
-                      value={commentEmail}
-                      onChange={(e) => setCommentEmail(e.target.value)}
-                      placeholder="Your supporter email"
-                      className="mt-3 w-full rounded-xl border border-purple-100 bg-white px-4 py-3 text-base text-[#190D2E] outline-none placeholder:text-gray-400 focus:border-purple-400"
-                    />
-
-                    <textarea
-                      required
-                      value={commentText}
-                      onChange={(e) => setCommentText(e.target.value)}
-                      placeholder="Write your reply..."
-                      rows={3}
-                      maxLength={2000}
-                      className="mt-3 w-full resize-none rounded-xl border border-purple-100 bg-white px-4 py-3 text-base text-[#190D2E] outline-none placeholder:text-gray-400 focus:border-purple-400"
-                    />
-
-                    {commentsError && (
-                      <p className="mt-2 rounded-xl bg-red-50 px-3 py-2 text-xs leading-5 text-red-600">
-                        {commentsError}
-                      </p>
-                    )}
-
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      <button
-                        type="submit"
-                        disabled={
-                          !commentEmail.trim() ||
-                          !commentText.trim() ||
-                          commentSubmitting
-                        }
-                        className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-linear-to-r from-[#6D28D9] to-purple-500 px-4 py-3 text-sm font-bold text-white transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        <FiSend size={14} />
-                        {commentSubmitting ? "Posting..." : "Post reply"}
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={cancelReply}
-                        disabled={commentSubmitting}
-                        className="rounded-xl border border-purple-200 bg-white px-4 py-3 text-sm font-semibold text-purple-700 transition hover:bg-purple-50 disabled:opacity-50"
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  </form>
-                )}
+                <p className="mt-1 text-sm leading-6 text-gray-500">
+                  Share an update with your supporters. It appears at the top of
+                  your live campaign page.
+                </p>
               </div>
-            ))}
-          </div>
+            </div>
 
-          {/* New comment form */}
-          {replyingTo === null && (
-            <form
-              className="mt-6 border-t border-purple-100 pt-5"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void submitComment();
-              }}
-            >
-              <label className="text-xs font-bold tracking-wide text-gray-500 uppercase">
-                Add a comment
-              </label>
-
-              <p className="mt-1 text-xs leading-5 text-gray-400">
-                Only people who have successfully supported this campaign can
-                comment.
-              </p>
-
-              <input
-                type="email"
-                required
-                autoComplete="email"
-                value={commentEmail}
-                onChange={(e) => setCommentEmail(e.target.value)}
-                placeholder="Your supporter email"
-                className="mt-3 w-full rounded-xl border border-purple-100 bg-[#F8F7FC] px-4 py-3 text-base text-[#190D2E] outline-none placeholder:text-gray-400 focus:border-purple-400 focus:bg-white"
-              />
-
+            <form onSubmit={handleSaveAnnouncement} className="p-5 sm:p-6">
               <textarea
-                required
-                value={commentText}
-                onChange={(e) => setCommentText(e.target.value)}
-                placeholder="Write something supportive..."
+                value={announcementMessage}
+                onChange={(e) => setAnnouncementMessage(e.target.value)}
                 rows={3}
-                maxLength={2000}
-                className="mt-3 w-full resize-none rounded-xl border border-purple-100 bg-[#F8F7FC] px-4 py-3 text-base text-[#190D2E] outline-none placeholder:text-gray-400 focus:border-purple-400 focus:bg-white"
+                maxLength={500}
+                placeholder="e.g. Thank you all — we just hit 70%! New update coming tomorrow..."
+                className="w-full resize-none rounded-2xl border border-purple-200 bg-[#F8F7FC] px-5 py-4 text-base leading-7 text-[#190D2E] outline-none placeholder:text-gray-400 focus:border-purple-500 focus:bg-white focus:ring-2 focus:ring-purple-100"
               />
+              <div className="mt-2 flex items-center justify-between">
+                <p className="text-sm text-gray-400">
+                  {announcementMessage.length}/500
+                </p>
+                <p className="hidden text-sm text-gray-400 sm:block">
+                  Supporters see this instantly on the live page.
+                </p>
+              </div>
 
-              {commentsError && (
-                <p className="mt-3 rounded-xl bg-red-50 px-4 py-3 text-sm leading-6 text-red-600">
-                  {commentsError}
+              {announcementError && (
+                <p className="mt-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
+                  {announcementError}
+                </p>
+              )}
+              {announcementSuccess && (
+                <p className="mt-3 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700">
+                  <FiCheckCircle size={16} />
+                  {announcementSuccess}
                 </p>
               )}
 
-              <button
-                type="submit"
-                disabled={
-                  !commentEmail.trim() ||
-                  !commentText.trim() ||
-                  commentSubmitting
-                }
-                className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-linear-to-r from-[#6D28D9] to-purple-500 px-5 py-3.5 text-sm font-bold text-white shadow-lg shadow-purple-600/25 transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <FiSend size={15} />
-                {commentSubmitting ? "Posting..." : "Post comment"}
-              </button>
-            </form>
-          )}
-        </section>
-
-        <div className="mt-6 flex items-start gap-3 rounded-[20px] bg-purple-50/70 p-4 ring-1 ring-purple-100">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-purple-600 shadow-sm">
-            <FiShield size={17} />
-          </span>
-          <p className="text-xs leading-5 text-gray-500">
-            <span className="font-bold text-[#190D2E]">
-              Support with confidence.
-            </span>{" "}
-            This is a live campaign page. Totals update automatically as new
-            contributions come in.
-          </p>
-        </div>
-      </div>
-
-      {/* STICKY BOTTOM CONTRIBUTE - always in reach */}
-      <div className="fixed inset-x-0 bottom-0 z-50 border-t border-purple-100 bg-white/88 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl">
-        <div className="mx-auto flex max-w-215 items-center justify-between gap-3 px-5 py-3 sm:px-6">
-          <div className="min-w-0">
-            <p className="truncate text-[13px] font-bold text-[#190D2E]">
-              Support this campaign
-            </p>
-            <p className="truncate text-xs text-gray-500">
-              {formatCurrency(remaining, fund.currency)} to go
-            </p>
-          </div>
-
-          {canContribute ? (
-            <Link
-              href={contributeHref}
-              className="contribute-breathe relative flex shrink-0 items-center gap-2 overflow-hidden rounded-full bg-linear-to-r from-[#6D28D9] to-[#A78BFA] px-5 py-3 text-sm font-bold text-white"
-            >
-              <span className="contribute-shine pointer-events-none absolute inset-y-0 w-1/3 bg-linear-to-r from-transparent via-white/30 to-transparent" />
-              <FiZap size={15} />
-              Contribute
-              <FiArrowRight size={15} className="contribute-arrow" />
-            </Link>
-          ) : (
-            <span className="shrink-0 rounded-full bg-purple-100 px-4 py-2.5 text-xs font-bold text-purple-700">
-              Paused
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* ABOUT MODAL */}
-      {aboutOpen && (
-        <div
-          className="modal-backdrop fixed inset-0 z-100 flex items-end justify-center bg-[#190D2E]/45 p-0 backdrop-blur-sm sm:items-center sm:p-5"
-          onClick={() => setAboutOpen(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            className="modal-panel max-h-[88vh] w-full max-w-155 overflow-hidden rounded-t-[28px] bg-white shadow-2xl sm:rounded-[28px]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between gap-3 border-b border-purple-100 px-5 py-4 sm:px-6">
-              <div>
-                <p className="text-[11px] font-bold tracking-[0.14em] text-purple-600 uppercase">
-                  About Campaign
-                </p>
-                <h3 className="mt-1 font-['Bricolage_Grotesque'] text-lg leading-tight font-bold">
-                  {current.name}
-                </h3>
-              </div>
-
-              <div className="flex shrink-0 gap-2">
+              <div className="mt-4 flex flex-wrap items-center gap-3">
                 <button
-                  type="button"
-                  onClick={() => setAboutCollapsed((v) => !v)}
-                  aria-label="Collapse about"
-                  className="flex h-9 w-9 items-center justify-center rounded-full bg-purple-50 text-purple-700 transition hover:bg-purple-100"
+                  type="submit"
+                  disabled={announcementSaving}
+                  className="inline-flex items-center gap-2 rounded-2xl bg-linear-to-r from-[#6D28D9] to-[#A78BFA] px-6 py-3.5 text-base font-extrabold text-white shadow-[0_14px_28px_-12px_rgba(109,40,217,0.6)] disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  <FiChevronDown
-                    size={18}
-                    className={`transition-transform duration-500 ${
-                      aboutCollapsed ? "rotate-180" : "rotate-0"
-                    }`}
-                  />
+                  {announcementSaving ? (
+                    <>
+                      <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                      Publishing...
+                    </>
+                  ) : (
+                    <>
+                      <FiZap size={17} />
+                      Publish announcement
+                    </>
+                  )}
                 </button>
-
-                <button
-                  type="button"
-                  onClick={() => setAboutOpen(false)}
-                  aria-label="Close"
-                  className="flex h-9 w-9 items-center justify-center rounded-full bg-purple-50 text-purple-700 transition hover:bg-purple-100"
-                >
-                  <FiX size={18} />
-                </button>
-              </div>
-            </div>
-
-            <div
-              className="overflow-hidden transition-all duration-500 ease-in-out"
-              style={{ maxHeight: aboutCollapsed ? 0 : 520 }}
-            >
-              <div className="max-h-130 overflow-y-auto px-5 py-5 sm:px-6">
-                <p className="text-[15px] leading-8 whitespace-pre-line text-gray-600">
-                  {current.about}
-                </p>
-
-                <div className="mt-5 flex items-center gap-3 rounded-2xl bg-purple-50 p-4">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-linear-to-br from-purple-600 to-purple-400 font-bold text-white">
-                    {orgName.charAt(0).toUpperCase()}
+                {announcement && (
+                  <span className="rounded-full bg-purple-50 px-3.5 py-2 text-sm font-bold text-purple-700 ring-1 ring-purple-100">
+                    Live now
                   </span>
+                )}
+              </div>
 
-                  <div>
-                    <p className="text-[11px] font-bold tracking-wide text-purple-600 uppercase">
-                      Campaign Organizer
-                    </p>
-                    <a
-                      href={orgHref}
-                      className="font-bold text-[#190D2E] underline decoration-purple-300 underline-offset-4"
-                    >
-                      {orgName}
-                    </a>
-                  </div>
+              {announcement && (
+                <div className="mt-4 rounded-2xl bg-purple-50/70 p-4 ring-1 ring-purple-100">
+                  <p className="text-xs font-bold tracking-wide text-purple-600 uppercase">
+                    Currently live
+                  </p>
+                  <p className="mt-1.5 text-base leading-7 text-[#190D2E]">
+                    {announcement.message}
+                  </p>
                 </div>
+              )}
+            </form>
+          </section>
+
+          {/* Banner — directly under announcement, no big gap */}
+          <section className="anim-rise-2 overflow-hidden rounded-[28px] bg-white shadow-sm ring-1 ring-purple-100">
+            <div className="relative aspect-21/8 w-full overflow-hidden bg-purple-100 sm:aspect-21/7">
+              {bannerUrl ? (
+                <Image
+                  src={bannerUrl}
+                  alt={campaignName}
+                  fill
+                  priority
+                  sizes="(max-width: 1024px) 100vw, 900px"
+                  className="object-cover"
+                />
+              ) : (
+                <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
+                  <p className="font-['Bricolage_Grotesque'] text-xl font-extrabold text-purple-700">
+                    {campaignName}
+                  </p>
+                  <p className="text-sm text-purple-500">
+                    No banner yet — your campaign still looks premium.
+                  </p>
+                </div>
+              )}
+              <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-[#190D2E]/35 via-transparent to-transparent" />
+              <div className="absolute bottom-4 left-4 flex items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-xs font-bold text-purple-700 shadow-sm">
+                  <FiCalendar size={13} />
+                  Live campaign
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#190D2E]/70 px-3 py-1.5 text-xs font-bold text-white backdrop-blur">
+                  {contributions.length} contributions
+                </span>
               </div>
             </div>
+          </section>
+        </div>
 
-            <div className="border-t border-purple-100 px-5 py-4 sm:px-6">
+        {/* ===== RECENT HISTORY — 5 + 5 ONLY ===== */}
+        <div className="mt-6 grid items-start gap-5 lg:grid-cols-2">
+          {/* Recent contributions */}
+          <section className="anim-rise-2 rounded-[28px] bg-white p-5 shadow-sm ring-1 ring-purple-100 sm:p-6">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-purple-100 text-purple-700">
+                  <FiTrendingUp size={18} />
+                </span>
+                <div>
+                  <h3 className="font-['Bricolage_Grotesque'] text-lg leading-tight font-extrabold">
+                    Recent contributions
+                  </h3>
+                  <p className="text-sm text-gray-400">
+                    Latest {Math.min(5, contributions.length)} of{" "}
+                    {contributions.length}
+                  </p>
+                </div>
+              </div>
+              {contributions.length > 5 && (
+                <button
+                  type="button"
+                  onClick={() => openHistory("contributions")}
+                  aria-label="View full contributions history"
+                  className="group flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-purple-700 text-white shadow-md shadow-purple-600/25 hover:bg-purple-800"
+                >
+                  <FiArrowRight
+                    size={18}
+                    className="transition-transform group-hover:translate-x-0.5"
+                  />
+                </button>
+              )}
+            </div>
+
+            <div className="mt-5 space-y-3">
+              {recentContributions.length === 0 ? (
+                <p className="rounded-2xl bg-[#F8F7FC] p-5 text-center text-sm leading-6 text-gray-500 ring-1 ring-purple-100/70">
+                  No contributions yet. Share your campaign to get the first
+                  one.
+                </p>
+              ) : (
+                recentContributions.map((c, i) => (
+                  <div
+                    key={c.id}
+                    style={{ animationDelay: `${i * 40}ms` }}
+                    className="anim-rise flex items-center gap-3 rounded-2xl bg-[#F8F7FC] p-3.5 ring-1 ring-purple-100/70"
+                  >
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-purple-700 text-sm font-extrabold text-white">
+                      {(c.is_anonymous
+                        ? "A"
+                        : c.donor_name?.[0] || "S"
+                      ).toUpperCase()}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-base font-bold text-[#190D2E]">
+                        {c.is_anonymous ? "Anonymous" : c.donor_name}
+                      </p>
+                      <p className="text-sm text-gray-400">
+                        {formatTimeAgo(c.created_at)} ·{" "}
+                        {formatDate(c.created_at)}
+                      </p>
+                    </div>
+                    <span className="shrink-0 rounded-full bg-purple-100 px-3 py-1.5 text-sm font-extrabold text-purple-700">
+                      {formatCurrency(c.amount, c.currency)}
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {contributions.length > 5 && (
               <button
                 type="button"
-                onClick={() => setAboutOpen(false)}
-                className="w-full rounded-xl bg-[#6D28D9] py-3.5 text-sm font-bold text-white"
+                onClick={() => openHistory("contributions")}
+                className="mt-4 flex w-full items-center justify-between rounded-2xl bg-purple-50 px-4 py-3.5 text-left text-sm font-bold text-purple-700 ring-1 ring-purple-100 hover:bg-purple-100"
               >
-                Done
+                View full contributions history
+                <FiChevronRight size={18} />
               </button>
-            </div>
-          </div>
-        </div>
-      )}
+            )}
+          </section>
 
-      {/* DOCUMENTS MODAL */}
-      {docsOpen && (
-        <div
-          className="modal-backdrop fixed inset-0 z-100 flex items-end justify-center bg-[#190D2E]/45 backdrop-blur-sm sm:items-center sm:p-5"
-          onClick={() => setDocsOpen(false)}
-        >
+          {/* Recent comments */}
+          <section className="anim-rise-3 rounded-[28px] bg-white p-5 shadow-sm ring-1 ring-purple-100 sm:p-6">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-purple-100 text-purple-700">
+                  <FiMessageCircle size={18} />
+                </span>
+                <div>
+                  <h3 className="font-['Bricolage_Grotesque'] text-lg leading-tight font-extrabold">
+                    Recent comments
+                  </h3>
+                  <p className="text-sm text-gray-400">
+                    Latest {Math.min(5, comments.length)} of {comments.length}
+                  </p>
+                </div>
+              </div>
+              {comments.length > 5 && (
+                <button
+                  type="button"
+                  onClick={() => openHistory("comments")}
+                  aria-label="View full comments history"
+                  className="group flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-purple-700 text-white shadow-md shadow-purple-600/25 hover:bg-purple-800"
+                >
+                  <FiArrowRight
+                    size={18}
+                    className="transition-transform group-hover:translate-x-0.5"
+                  />
+                </button>
+              )}
+            </div>
+
+            <div className="mt-5 space-y-3">
+              {recentComments.length === 0 ? (
+                <p className="rounded-2xl bg-[#F8F7FC] p-5 text-center text-sm leading-6 text-gray-500 ring-1 ring-purple-100/70">
+                  No comments yet. Supporters can leave encouragement on the
+                  live page.
+                </p>
+              ) : (
+                recentComments.map((cm, i) => (
+                  <div
+                    key={cm.id}
+                    style={{ animationDelay: `${i * 40}ms` }}
+                    className="anim-rise rounded-2xl bg-[#F8F7FC] p-4 ring-1 ring-purple-100/70"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="truncate text-base font-bold text-[#190D2E]">
+                        {cm.author_name}
+                      </p>
+                      <span className="shrink-0 text-xs font-semibold text-gray-400">
+                        {formatTimeAgo(cm.created_at)}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 line-clamp-2 text-sm leading-6 text-gray-600">
+                      {cm.message}
+                    </p>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {comments.length > 5 && (
+              <button
+                type="button"
+                onClick={() => openHistory("comments")}
+                className="mt-4 flex w-full items-center justify-between rounded-2xl bg-purple-50 px-4 py-3.5 text-left text-sm font-bold text-purple-700 ring-1 ring-purple-100 hover:bg-purple-100"
+              >
+                View full comments history
+                <FiChevronRight size={18} />
+              </button>
+            )}
+          </section>
+        </div>
+      </div>
+
+      {/* ===== FULL HISTORY MODAL ===== */}
+      {showHistory && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6">
+          {/* Overlay */}
+          <button
+            type="button"
+            aria-label="Close history"
+            onClick={() => setShowHistory(false)}
+            className={`anim-fade absolute inset-0 bg-[#190D2E]/55 backdrop-blur-sm transition-opacity duration-300 ${
+              modalMounted ? "opacity-100" : "opacity-0"
+            }`}
+          />
+          {/* Panel */}
           <div
             role="dialog"
             aria-modal="true"
-            className="modal-panel max-h-[90vh] w-full max-w-180 overflow-hidden rounded-t-[28px] bg-white shadow-2xl sm:rounded-[28px]"
-            onClick={(e) => e.stopPropagation()}
+            aria-label="Full history"
+            className={`anim-modal relative flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[28px] bg-white shadow-2xl ring-1 ring-purple-100 sm:rounded-[28px] ${
+              modalMounted ? "opacity-100" : "opacity-0"
+            }`}
           >
-            <div className="flex items-center justify-between gap-3 border-b border-purple-100 px-5 py-4 sm:px-6">
+            {/* Header */}
+            <div className="flex items-start justify-between gap-3 border-b border-purple-100 p-5 sm:p-6">
               <div>
-                <p className="text-[11px] font-bold tracking-[0.14em] text-purple-600 uppercase">
-                  Campaign Documents
+                <p className="text-xs font-bold tracking-[0.14em] text-purple-600 uppercase">
+                  Full history
                 </p>
-                <h3 className="mt-1 font-['Bricolage_Grotesque'] text-lg font-bold">
-                  {gallery.length} {gallery.length === 1 ? "file" : "files"}
+                <h3 className="mt-1 font-['Bricolage_Grotesque'] text-[22px] leading-tight font-extrabold">
+                  {campaignName}
                 </h3>
+                <p className="mt-1 text-sm text-gray-500">
+                  {contributions.length} contributions · {comments.length}{" "}
+                  comments
+                </p>
               </div>
-
               <button
                 type="button"
-                onClick={() => setDocsOpen(false)}
-                aria-label="Close documents"
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-purple-50 text-purple-700"
+                onClick={() => setShowHistory(false)}
+                aria-label="Close"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F8F7FC] text-gray-600 ring-1 ring-purple-100 hover:bg-purple-50 hover:text-purple-700"
               >
-                <FiX size={18} />
+                <FiX size={19} />
               </button>
             </div>
 
-            {gallery.length > 0 ? (
-              <div className="max-h-[72vh] overflow-y-auto px-5 py-5 sm:px-6">
-                <div className="relative aspect-16/10 w-full overflow-hidden rounded-[20px] bg-purple-50 ring-1 ring-purple-100">
-                  <Image
-                    src={gallery[selectedDoc].image_url}
-                    alt={gallery[selectedDoc].caption || current.name}
-                    fill
-                    sizes="(max-width: 720px) 100vw, 720px"
-                    className="object-cover"
-                  />
-                </div>
+            {/* Tabs */}
+            <div className="flex gap-2 p-4 pb-0 sm:px-6">
+              <button
+                type="button"
+                onClick={() => setHistoryTab("contributions")}
+                className={`flex flex-1 items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-extrabold transition-colors ${
+                  historyTab === "contributions"
+                    ? "bg-purple-700 text-white shadow-md shadow-purple-600/25"
+                    : "bg-[#F8F7FC] text-gray-600 ring-1 ring-purple-100 hover:bg-purple-50"
+                }`}
+              >
+                <FiTrendingUp size={16} />
+                Contributions ({contributions.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setHistoryTab("comments")}
+                className={`flex flex-1 items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-extrabold transition-colors ${
+                  historyTab === "comments"
+                    ? "bg-purple-700 text-white shadow-md shadow-purple-600/25"
+                    : "bg-[#F8F7FC] text-gray-600 ring-1 ring-purple-100 hover:bg-purple-50"
+                }`}
+              >
+                <FiMessageCircle size={16} />
+                Comments ({comments.length})
+              </button>
+            </div>
 
-                {gallery[selectedDoc].caption && (
-                  <p className="mt-3 rounded-2xl bg-purple-50 px-4 py-3 text-sm leading-6 text-gray-600">
-                    {gallery[selectedDoc].caption}
-                  </p>
-                )}
-
-                <div className="mt-4 grid grid-cols-3 gap-2.5 sm:grid-cols-4">
-                  {gallery.map((item, idx) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => setSelectedDoc(idx)}
-                      className={`relative aspect-4/3 overflow-hidden rounded-xl ring-2 transition ${
-                        idx === selectedDoc
-                          ? "ring-purple-600"
-                          : "ring-purple-100 opacity-80 hover:opacity-100"
-                      }`}
-                    >
-                      <Image
-                        src={item.image_url}
-                        alt={item.caption || current.name}
-                        fill
-                        sizes="25vw"
-                        className="object-cover"
-                      />
-                    </button>
-                  ))}
+            {/* List */}
+            <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+              {historyTab === "contributions" ? (
+                <div key="contributions" className="anim-tab space-y-3">
+                  {contributions.length === 0 ? (
+                    <p className="rounded-2xl bg-[#F8F7FC] p-6 text-center text-sm text-gray-500">
+                      No contributions yet.
+                    </p>
+                  ) : (
+                    contributions.map((c, i) => (
+                      <div
+                        key={c.id}
+                        style={{ animationDelay: `${Math.min(i, 10) * 30}ms` }}
+                        className="anim-rise flex items-start gap-3 rounded-2xl bg-[#F8F7FC] p-4 ring-1 ring-purple-100/70"
+                      >
+                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-purple-700 text-sm font-extrabold text-white">
+                          {(c.is_anonymous
+                            ? "A"
+                            : c.donor_name?.[0] || "S"
+                          ).toUpperCase()}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-base font-bold text-[#190D2E]">
+                              {c.is_anonymous ? "Anonymous" : c.donor_name}
+                            </p>
+                            <span className="rounded-full bg-purple-100 px-3 py-1 text-sm font-extrabold text-purple-700">
+                              {formatCurrency(c.amount, c.currency)}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-sm text-gray-400">
+                            {formatDate(c.created_at)} ·{" "}
+                            {formatTimeAgo(c.created_at)}
+                          </p>
+                          {c.message && (
+                            <p className="mt-2 text-sm leading-6 text-gray-600">
+                              “{c.message}”
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    ))
+                  )}
                 </div>
-              </div>
-            ) : (
-              <div className="px-5 py-10 text-center sm:px-6">
-                <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-purple-50 text-purple-400">
-                  <FiImage size={22} />
-                </span>
-                <p className="mt-3 font-bold text-gray-600">No documents yet</p>
-                <p className="mt-1 text-sm text-gray-400">
-                  Files shared by the organizer will appear here.
-                </p>
-              </div>
-            )}
+              ) : (
+                <div key="comments" className="anim-tab space-y-3">
+                  {comments.length === 0 ? (
+                    <p className="rounded-2xl bg-[#F8F7FC] p-6 text-center text-sm text-gray-500">
+                      No comments yet.
+                    </p>
+                  ) : (
+                    comments.map((cm, i) => (
+                      <div
+                        key={cm.id}
+                        style={{ animationDelay: `${Math.min(i, 10) * 30}ms` }}
+                        className="anim-rise rounded-2xl bg-[#F8F7FC] p-4 ring-1 ring-purple-100/70"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-base font-bold text-[#190D2E]">
+                            {cm.author_name}
+                          </p>
+                          <span className="shrink-0 text-xs font-semibold text-gray-400">
+                            {formatDate(cm.created_at)} ·{" "}
+                            {formatTimeAgo(cm.created_at)}
+                          </span>
+                        </div>
+                        <p className="mt-2 text-base leading-7 text-gray-600">
+                          {cm.message}
+                        </p>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="border-t border-purple-100 p-4 sm:px-6">
+              <button
+                type="button"
+                onClick={() => setShowHistory(false)}
+                className="w-full rounded-2xl bg-[#190D2E] py-3.5 text-base font-extrabold text-white"
+              >
+                Close history
+              </button>
+            </div>
           </div>
         </div>
       )}
