@@ -1,6 +1,7 @@
 "use client";
 
 import CampaignActivity from "@/app/components/crowdfunding/CampaignActivity";
+import CampaignComments from "@/app/components/crowdfunding/CampaignComments";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -600,6 +601,8 @@ export default function CampaignDetailsPage() {
           campaignId={campaign.id}
           campaignSlug={campaign.slug}
         />
+
+        <CampaignComments campaignId={campaign.id} />
 
         {/* REJECTED */}
         {campaign.status.value === "rejected" &&
