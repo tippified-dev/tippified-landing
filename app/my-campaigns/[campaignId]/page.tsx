@@ -1,5 +1,6 @@
 "use client";
 
+import CampaignActivity from "@/app/components/crowdfunding/CampaignActivity";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -522,7 +523,7 @@ export default function CampaignDetailsPage() {
                           setUrlCopied(false);
                         }
                       }}
-                      className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-green-700 px-6 text-sm font-bold text-white transition hover:bg-green-800"
+                      className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-green-300 px-6 text-sm font-bold text-white transition hover:bg-green-300"
                     >
                       <FiCopy size={16} />
                       {urlCopied ? "Copied!" : "Copy URL"}
@@ -533,7 +534,7 @@ export default function CampaignDetailsPage() {
                     href={publicCampaignUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-green-700 px-6 text-sm font-bold text-white transition hover:bg-green-800 sm:w-auto"
+                    className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-green-300 px-6 text-sm font-bold text-white transition hover:bg-green-300 sm:w-auto"
                   >
                     View live campaign
                     <FiExternalLink size={16} />
@@ -594,6 +595,11 @@ export default function CampaignDetailsPage() {
             </p>
           </div>
         )}
+
+        <CampaignActivity
+          campaignId={campaign.id}
+          campaignSlug={campaign.slug}
+        />
 
         {/* REJECTED */}
         {campaign.status.value === "rejected" &&
