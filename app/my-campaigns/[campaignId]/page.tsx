@@ -602,7 +602,10 @@ export default function CampaignDetailsPage() {
           campaignSlug={campaign.slug}
         />
 
-        <CampaignComments campaignId={campaign.id} />
+        <CampaignComments
+          campaignId={campaign.id}
+          campaignSlug={campaign.slug}
+        />
 
         {/* REJECTED */}
         {campaign.status.value === "rejected" &&

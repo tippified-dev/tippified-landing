@@ -38,6 +38,7 @@ interface CommentsResponse {
 
 interface CampaignCommentsProps {
   campaignId: number;
+  campaignSlug: string;
 }
 
 const API_BASE_URL = "https://api.tippified.com";
@@ -60,6 +61,7 @@ function formatCommentDate(value: string) {
 
 export default function CampaignComments({
   campaignId,
+  campaignSlug,
 }: CampaignCommentsProps) {
   const [data, setData] = useState<CommentsResponse | null>(null);
   const [page, setPage] = useState(1);
@@ -120,6 +122,36 @@ export default function CampaignComments({
   useEffect(() => {
     void fetchComments(page);
   }, [page, fetchComments]);
+
+  useEffect(() => {
+    if (!campaignSlug) return;
+
+    const socket = new WebSocket(
+      `wss://api.tippified.com/ws/crowdfunding/${encodeURIComponent(
+        campaignSlug,
+      )}/`,
+    );
+
+    socket.onmessage = (message) => {
+      try {
+        const payload = JSON.parse(message.data);
+
+        if (payload.event === "comment.created") {
+          fetchComments(1, true);
+        }
+      } catch (error) {
+        console.error("Failed to process campaign comment event:", error);
+      }
+    };
+
+    socket.onerror = (error) => {
+      console.error("Campaign comments WebSocket error:", error);
+    };
+
+    return () => {
+      socket.close();
+    };
+  }, [campaignSlug, fetchComments]);
 
   const comments = data?.comments ?? [];
   const pagination = data?.pagination;
