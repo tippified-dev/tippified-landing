@@ -365,6 +365,25 @@ export default function CampaignDetailsPage() {
       setAnnouncementError("");
       setAnnouncementSuccess("");
 
+      // Obtain the CSRF token
+      const csrfResponse = await fetch(
+        `${API_BASE_URL}/api/crowdfunding/csrf/`,
+        {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+        },
+      );
+
+      const csrfData = (await csrfResponse.json()) as {
+        csrfToken?: unknown;
+      };
+
+      if (!csrfResponse.ok || typeof csrfData.csrfToken !== "string") {
+        throw new Error("Unable to obtain CSRF protection token.");
+      }
+
+      // Publish or update the announcement
       const response = await fetch(
         `${API_BASE_URL}/api/crowdfunding/my-campaigns/${campaignId}/announcement/`,
         {
@@ -372,6 +391,7 @@ export default function CampaignDetailsPage() {
           credentials: "include",
           headers: {
             "Content-Type": "application/json",
+            "X-CSRFToken": csrfData.csrfToken,
           },
           body: JSON.stringify({ message }),
         },
