@@ -52,8 +52,8 @@ interface Props {
   campaignName: string;
   bannerUrl: string | null;
   initialAnnouncement?: CampaignAnnouncement | null;
-  contributions: ContributionItem[];
-  comments: CommentItem[];
+  contributions?: ContributionItem[] | null;
+  comments?: CommentItem[] | null;
 }
 
 function formatCurrency(amount: string | number, currency: string): string {
@@ -70,7 +70,8 @@ function formatCurrency(amount: string | number, currency: string): string {
   }
 }
 
-function formatDate(value: string): string {
+function formatDate(value?: string): string {
+  if (!value) return "";
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return value;
   return new Intl.DateTimeFormat("en-NG", {
@@ -80,7 +81,8 @@ function formatDate(value: string): string {
   }).format(d);
 }
 
-function formatTimeAgo(value: string): string {
+function formatTimeAgo(value?: string): string {
+  if (!value) return "";
   const d = new Date(value).getTime();
   if (Number.isNaN(d)) return "";
   const diff = Date.now() - d;
@@ -101,8 +103,8 @@ export default function OrganizerAnnouncementHistory({
   campaignName,
   bannerUrl,
   initialAnnouncement,
-  contributions,
-  comments,
+  contributions = [],
+  comments = [],
 }: Props) {
   const [announcement, setAnnouncement] = useState<CampaignAnnouncement | null>(
     initialAnnouncement ?? null,
@@ -120,25 +122,38 @@ export default function OrganizerAnnouncementHistory({
   );
   const [modalMounted, setModalMounted] = useState(false);
 
-  const recentContributions = useMemo(
-    () => contributions.slice(0, 5),
+  // FIX: never crash if parent passes undefined / null
+  const safeContributions = useMemo<ContributionItem[]>(
+    () => (Array.isArray(contributions) ? contributions : []),
     [contributions],
   );
-  const recentComments = useMemo(() => comments.slice(0, 5), [comments]);
+
+  const safeComments = useMemo<CommentItem[]>(
+    () => (Array.isArray(comments) ? comments : []),
+    [comments],
+  );
+  const recentContributions = useMemo(
+    () => safeContributions.slice(0, 5),
+    [safeContributions],
+  );
+  const recentComments = useMemo(
+    () => safeComments.slice(0, 5),
+    [safeComments],
+  );
 
   const totalRaised = useMemo(
-    () => contributions.reduce((sum, c) => sum + Number(c.amount || 0), 0),
-    [contributions],
+    () => safeContributions.reduce((sum, c) => sum + Number(c.amount || 0), 0),
+    [safeContributions],
   );
 
   // Lock scroll when modal is open + mount animation
   useEffect(() => {
     if (showHistory) {
       setModalMounted(false);
-      const t = requestAnimationFrame(() => setModalMounted(true));
+      const raf = requestAnimationFrame(() => setModalMounted(true));
       document.body.style.overflow = "hidden";
       return () => {
-        clearTimeout(t as unknown as number);
+        cancelAnimationFrame(raf);
         document.body.style.overflow = "";
       };
     }
@@ -272,11 +287,14 @@ export default function OrganizerAnnouncementHistory({
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-sm font-bold text-gray-600 shadow-sm ring-1 ring-purple-100">
               <FiUsers size={15} className="text-purple-600" />
-              {contributions.length} supporters
+              {safeContributions.length} supporters
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-700 px-3.5 py-2 text-sm font-bold text-white shadow-md shadow-purple-600/25">
               <FiTrendingUp size={15} />
-              {formatCurrency(totalRaised, contributions[0]?.currency || "NGN")}
+              {formatCurrency(
+                totalRaised,
+                safeContributions[0]?.currency || "NGN",
+              )}
             </span>
           </div>
         </div>
@@ -385,6 +403,7 @@ export default function OrganizerAnnouncementHistory({
                   alt={campaignName}
                   fill
                   priority
+                  unoptimized
                   sizes="(max-width: 1024px) 100vw, 900px"
                   className="object-cover"
                 />
@@ -405,7 +424,7 @@ export default function OrganizerAnnouncementHistory({
                   Live campaign
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[#190D2E]/70 px-3 py-1.5 text-xs font-bold text-white backdrop-blur">
-                  {contributions.length} contributions
+                  {safeContributions.length} contributions
                 </span>
               </div>
             </div>
@@ -426,12 +445,12 @@ export default function OrganizerAnnouncementHistory({
                     Recent contributions
                   </h3>
                   <p className="text-sm text-gray-400">
-                    Latest {Math.min(5, contributions.length)} of{" "}
-                    {contributions.length}
+                    Latest {Math.min(5, safeContributions.length)} of{" "}
+                    {safeContributions.length}
                   </p>
                 </div>
               </div>
-              {contributions.length > 5 && (
+              {safeContributions.length > 5 && (
                 <button
                   type="button"
                   onClick={() => openHistory("contributions")}
@@ -482,7 +501,7 @@ export default function OrganizerAnnouncementHistory({
               )}
             </div>
 
-            {contributions.length > 5 && (
+            {safeContributions.length > 5 && (
               <button
                 type="button"
                 onClick={() => openHistory("contributions")}
@@ -506,11 +525,12 @@ export default function OrganizerAnnouncementHistory({
                     Recent comments
                   </h3>
                   <p className="text-sm text-gray-400">
-                    Latest {Math.min(5, comments.length)} of {comments.length}
+                    Latest {Math.min(5, safeComments.length)} of{" "}
+                    {safeComments.length}
                   </p>
                 </div>
               </div>
-              {comments.length > 5 && (
+              {safeComments.length > 5 && (
                 <button
                   type="button"
                   onClick={() => openHistory("comments")}
@@ -554,7 +574,7 @@ export default function OrganizerAnnouncementHistory({
               )}
             </div>
 
-            {comments.length > 5 && (
+            {safeComments.length > 5 && (
               <button
                 type="button"
                 onClick={() => openHistory("comments")}
@@ -599,8 +619,8 @@ export default function OrganizerAnnouncementHistory({
                   {campaignName}
                 </h3>
                 <p className="mt-1 text-sm text-gray-500">
-                  {contributions.length} contributions · {comments.length}{" "}
-                  comments
+                  {safeContributions.length} contributions ·{" "}
+                  {safeComments.length} comments
                 </p>
               </div>
               <button
@@ -625,7 +645,7 @@ export default function OrganizerAnnouncementHistory({
                 }`}
               >
                 <FiTrendingUp size={16} />
-                Contributions ({contributions.length})
+                Contributions ({safeContributions.length})
               </button>
               <button
                 type="button"
@@ -637,7 +657,7 @@ export default function OrganizerAnnouncementHistory({
                 }`}
               >
                 <FiMessageCircle size={16} />
-                Comments ({comments.length})
+                Comments ({safeComments.length})
               </button>
             </div>
 
@@ -645,12 +665,12 @@ export default function OrganizerAnnouncementHistory({
             <div className="flex-1 overflow-y-auto p-4 sm:p-6">
               {historyTab === "contributions" ? (
                 <div key="contributions" className="anim-tab space-y-3">
-                  {contributions.length === 0 ? (
+                  {safeContributions.length === 0 ? (
                     <p className="rounded-2xl bg-[#F8F7FC] p-6 text-center text-sm text-gray-500">
                       No contributions yet.
                     </p>
                   ) : (
-                    contributions.map((c, i) => (
+                    safeContributions.map((c, i) => (
                       <div
                         key={c.id}
                         style={{ animationDelay: `${Math.min(i, 10) * 30}ms` }}
@@ -687,12 +707,12 @@ export default function OrganizerAnnouncementHistory({
                 </div>
               ) : (
                 <div key="comments" className="anim-tab space-y-3">
-                  {comments.length === 0 ? (
+                  {safeComments.length === 0 ? (
                     <p className="rounded-2xl bg-[#F8F7FC] p-6 text-center text-sm text-gray-500">
                       No comments yet.
                     </p>
                   ) : (
-                    comments.map((cm, i) => (
+                    safeComments.map((cm, i) => (
                       <div
                         key={cm.id}
                         style={{ animationDelay: `${Math.min(i, 10) * 30}ms` }}
