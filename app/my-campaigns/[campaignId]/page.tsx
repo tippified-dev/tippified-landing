@@ -17,7 +17,9 @@ import {
   FiExternalLink,
   FiFileText,
   FiMapPin,
+  FiMessageCircle,
   FiPhone,
+  FiSend,
   FiShield,
   FiTarget,
   FiUsers,
@@ -42,6 +44,17 @@ interface CampaignDocument {
   document_url: string | null;
   is_verified: boolean;
   created_at: string;
+}
+
+interface CampaignAnnouncement {
+  id: number;
+  message: string;
+  created_at: string;
+  updated_at: string;
+}
+
+interface CampaignAnnouncementResponse {
+  announcement: CampaignAnnouncement | null;
 }
 
 interface Beneficiary {
@@ -231,6 +244,15 @@ export default function CampaignDetailsPage() {
   const [error, setError] = useState("");
   const [urlCopied, setUrlCopied] = useState(false);
   const [subscriptionActive, setSubscriptionActive] = useState(false);
+  const [announcement, setAnnouncement] = useState<CampaignAnnouncement | null>(
+    null,
+  );
+
+  const [announcementMessage, setAnnouncementMessage] = useState("");
+  const [announcementLoading, setAnnouncementLoading] = useState(false);
+  const [announcementSaving, setAnnouncementSaving] = useState(false);
+  const [announcementError, setAnnouncementError] = useState("");
+  const [announcementSuccess, setAnnouncementSuccess] = useState("");
 
   useEffect(() => {
     if (!campaignId) return;
@@ -272,6 +294,108 @@ export default function CampaignDetailsPage() {
 
     void fetchCampaign();
   }, [campaignId]);
+
+  useEffect(() => {
+    if (!campaignId) return;
+
+    const controller = new AbortController();
+
+    async function fetchAnnouncement() {
+      try {
+        setAnnouncementLoading(true);
+        setAnnouncementError("");
+
+        const response = await fetch(
+          `${API_BASE_URL}/api/crowdfunding/my-campaigns/${campaignId}/announcement/`,
+          {
+            method: "GET",
+            credentials: "include",
+            cache: "no-store",
+            signal: controller.signal,
+          },
+        );
+
+        const data = (await response.json()) as CampaignAnnouncementResponse;
+
+        if (!response.ok) {
+          throw new Error("Unable to load campaign announcement.");
+        }
+
+        setAnnouncement(data.announcement);
+        setAnnouncementMessage(data.announcement?.message ?? "");
+      } catch (err: unknown) {
+        if (err instanceof Error && err.name === "AbortError") return;
+
+        setAnnouncementError(
+          err instanceof Error
+            ? err.message
+            : "Unable to load campaign announcement.",
+        );
+      } finally {
+        if (!controller.signal.aborted) {
+          setAnnouncementLoading(false);
+        }
+      }
+    }
+
+    void fetchAnnouncement();
+
+    return () => controller.abort();
+  }, [campaignId]);
+
+  const handleSaveAnnouncement = async (
+    event: React.FormEvent<HTMLFormElement>,
+  ) => {
+    event.preventDefault();
+
+    const message = announcementMessage.trim();
+
+    if (!message) {
+      setAnnouncementError("Please enter an announcement.");
+      return;
+    }
+
+    if (message.length > 500) {
+      setAnnouncementError("Announcement cannot exceed 500 characters.");
+      return;
+    }
+
+    try {
+      setAnnouncementSaving(true);
+      setAnnouncementError("");
+      setAnnouncementSuccess("");
+
+      const response = await fetch(
+        `${API_BASE_URL}/api/crowdfunding/my-campaigns/${campaignId}/announcement/`,
+        {
+          method: "PUT",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ message }),
+        },
+      );
+
+      const data = (await response.json()) as CampaignAnnouncementResponse;
+
+      if (!response.ok || !data.announcement) {
+        throw new Error("Unable to publish your announcement.");
+      }
+
+      setAnnouncement(data.announcement);
+      setAnnouncementMessage(data.announcement.message);
+      setAnnouncementSuccess("Your announcement has been published.");
+    } catch (err: unknown) {
+      setAnnouncementError(
+        err instanceof Error
+          ? err.message
+          : "Something went wrong while publishing your announcement.",
+      );
+    } finally {
+      setAnnouncementSaving(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -555,6 +679,109 @@ export default function CampaignDetailsPage() {
               )}
             </section>
           )}
+
+        {/* CAMPAIGN ANNOUNCEMENT */}
+        <section className="rounded-2xl border border-purple-100 bg-white p-5 shadow-sm sm:p-6">
+          <div className="flex items-start gap-3">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-purple-100 text-purple-700">
+              <FiMessageCircle size={20} />
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <h2 className="text-base font-bold text-[#190D2E]">
+                Campaign announcement
+              </h2>
+
+              <p className="mt-1 text-sm leading-6 text-gray-500">
+                Share important updates with your supporters. Your announcement
+                will appear on your public campaign page and update live.
+              </p>
+            </div>
+          </div>
+
+          <form onSubmit={handleSaveAnnouncement} className="mt-5">
+            <label
+              htmlFor="campaign-announcement"
+              className="mb-2 block text-sm font-semibold text-[#190D2E]"
+            >
+              Your message
+            </label>
+
+            <textarea
+              id="campaign-announcement"
+              value={announcementMessage}
+              onChange={(event) => {
+                setAnnouncementMessage(event.target.value);
+                setAnnouncementError("");
+                setAnnouncementSuccess("");
+              }}
+              placeholder="Write an update for your supporters..."
+              maxLength={500}
+              rows={4}
+              disabled={announcementLoading || announcementSaving}
+              className="w-full resize-y rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-base leading-6 text-[#190D2E] outline-none transition placeholder:text-gray-400 focus:border-purple-400 focus:bg-white focus:ring-4 focus:ring-purple-100 disabled:cursor-not-allowed disabled:opacity-60"
+            />
+
+            <div className="mt-2 flex items-center justify-between gap-3">
+              <p className="text-xs text-gray-400">Maximum 500 characters</p>
+
+              <p
+                className={`text-xs font-medium ${
+                  announcementMessage.length >= 500
+                    ? "text-red-500"
+                    : "text-gray-400"
+                }`}
+              >
+                {announcementMessage.length}/500
+              </p>
+            </div>
+
+            {announcementError && (
+              <div
+                role="alert"
+                className="mt-3 rounded-xl border border-red-100 bg-red-50 px-3 py-2.5 text-sm text-red-600"
+              >
+                {announcementError}
+              </div>
+            )}
+
+            {announcementSuccess && (
+              <div
+                role="status"
+                className="mt-3 flex items-center gap-2 rounded-xl border border-green-100 bg-green-50 px-3 py-2.5 text-sm text-green-700"
+              >
+                <FiCheckCircle size={16} />
+                {announcementSuccess}
+              </div>
+            )}
+
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs text-gray-500">
+                {announcement
+                  ? "You have a published announcement."
+                  : "You haven't published an announcement yet."}
+              </p>
+
+              <button
+                type="submit"
+                disabled={
+                  announcementLoading ||
+                  announcementSaving ||
+                  !announcementMessage.trim()
+                }
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-purple-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-purple-800 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <FiSend size={15} />
+
+                {announcementSaving
+                  ? "Publishing..."
+                  : announcement
+                    ? "Update announcement"
+                    : "Publish announcement"}
+              </button>
+            </div>
+          </form>
+        </section>
 
         {/* BANNER */}
         {campaign.banner_url ? (

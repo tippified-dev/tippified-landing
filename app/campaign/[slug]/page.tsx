@@ -39,6 +39,17 @@ interface CampaignContribution {
   contributed_at: string | null;
 }
 
+interface CampaignAnnouncement {
+  id: number;
+  message: string;
+  created_at: string;
+  updated_at: string;
+}
+
+interface CampaignAnnouncementResponse {
+  announcement: CampaignAnnouncement | null;
+}
+
 interface SupportCelebration {
   id: string;
   donorName: string;
@@ -295,6 +306,9 @@ export default function PublicCampaignPage() {
   const firstLoad = useRef(true);
 
   const processedContributionIds = useRef<Set<string>>(new Set());
+  const [announcement, setAnnouncement] = useState<CampaignAnnouncement | null>(
+    null,
+  );
 
   const [supportCelebration, setSupportCelebration] =
     useState<SupportCelebration | null>(null);
@@ -368,6 +382,42 @@ export default function PublicCampaignPage() {
         controller.abort();
       };
     }
+
+    return () => controller.abort();
+  }, [slug]);
+
+  // Fetch the latest campaign announcement
+  useEffect(() => {
+    if (!slug) return;
+
+    const controller = new AbortController();
+
+    const fetchAnnouncement = async () => {
+      try {
+        const res = await fetch(
+          `${API_BASE_URL}/api/crowdfunding/campaigns/${encodeURIComponent(slug)}/announcement/`,
+          {
+            method: "GET",
+            signal: controller.signal,
+            cache: "no-store",
+          },
+        );
+
+        if (!res.ok) {
+          throw new Error("Unable to load campaign announcement.");
+        }
+
+        const data = (await res.json()) as CampaignAnnouncementResponse;
+
+        setAnnouncement(data.announcement);
+      } catch (err) {
+        if (err instanceof Error && err.name === "AbortError") return;
+
+        console.error("Unable to load campaign announcement:", err);
+      }
+    };
+
+    void fetchAnnouncement();
 
     return () => controller.abort();
   }, [slug]);
@@ -594,6 +644,35 @@ export default function PublicCampaignPage() {
                 recent_contributions: recentContributions,
                 latest_contribution: updatedContribution,
               };
+            });
+
+            return;
+          }
+
+          if (event === "announcement.updated") {
+            const rawAnnouncement = data.announcement;
+
+            if (!isRecord(rawAnnouncement)) return;
+
+            const id = rawAnnouncement.id;
+            const message = rawAnnouncement.message;
+            const createdAt = rawAnnouncement.created_at;
+            const updatedAt = rawAnnouncement.updated_at;
+
+            if (
+              typeof id !== "number" ||
+              typeof message !== "string" ||
+              typeof createdAt !== "string" ||
+              typeof updatedAt !== "string"
+            ) {
+              return;
+            }
+
+            setAnnouncement({
+              id,
+              message,
+              created_at: createdAt,
+              updated_at: updatedAt,
             });
 
             return;
@@ -1069,7 +1148,34 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
             </span>
           </div>
         </div>
+        {/* ORGANIZER ANNOUNCEMENT - STICKY */}
+        {announcement && (
+          <div
+            aria-live="polite"
+            className="border-t border-purple-100 bg-purple-50/90"
+          >
+            <div className="mx-auto flex max-w-215 items-start gap-2.5 px-5 py-2.5 sm:px-6">
+              <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-purple-100 text-purple-700">
+                <FiMessageCircle size={14} />
+              </span>
+
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] font-extrabold tracking-wider text-purple-700 uppercase">
+                  Organizer&apos;s announcement
+                </p>
+
+                <p className="mt-0.5 text-xs leading-5 whitespace-pre-line text-[#190D2E] sm:text-sm">
+                  {announcement.message}
+                </p>
+              </div>
+
+              <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
+            </div>
+          </div>
+        )}
       </div>
+
+      <div className="relative mx-auto max-w-215 px-5 pt-6 pb-32 sm:px-6"></div>
 
       <div className="relative mx-auto max-w-215 px-5 pt-6 pb-32 sm:px-6">
         {/* 2 - CURRENT DATE */}
