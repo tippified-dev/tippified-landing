@@ -283,8 +283,17 @@ export default function PublicCampaignPage() {
 
   const [aboutOpen, setAboutOpen] = useState(false);
   const [aboutCollapsed, setAboutCollapsed] = useState(false);
+
   const [docsOpen, setDocsOpen] = useState(false);
   const [selectedDoc, setSelectedDoc] = useState(0);
+
+  // Contributors modal
+  const [contributorsOpen, setContributorsOpen] = useState(false);
+  const [contributorsCollapsed, setContributorsCollapsed] = useState(false);
+
+  // Comments modal
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [commentsCollapsed, setCommentsCollapsed] = useState(false);
 
   // Campaign comments
   const [comments, setComments] = useState<CampaignComment[]>([]);
@@ -896,7 +905,7 @@ export default function PublicCampaignPage() {
   );
 
   useEffect(() => {
-    const open = aboutOpen || docsOpen;
+    const open = aboutOpen || docsOpen || contributorsOpen || commentsOpen;
 
     document.body.style.overflow = open ? "hidden" : "";
 
@@ -904,16 +913,20 @@ export default function PublicCampaignPage() {
       if (e.key === "Escape") {
         setAboutOpen(false);
         setDocsOpen(false);
+        setContributorsOpen(false);
+        setCommentsOpen(false);
       }
     };
 
-    if (open) window.addEventListener("keydown", onKey);
+    if (open) {
+      window.addEventListener("keydown", onKey);
+    }
 
     return () => {
       document.body.style.overflow = "";
       window.removeEventListener("keydown", onKey);
     };
-  }, [aboutOpen, docsOpen]);
+  }, [aboutOpen, docsOpen, contributorsOpen, commentsOpen]);
 
   if (loading) {
     return (
@@ -982,9 +995,9 @@ export default function PublicCampaignPage() {
   const remaining = Math.max(target - raised, 0);
   const canContribute = campaign.can_receive_contributions;
 
-  const unavailableMsg =
-    campaign.message ||
-    "Contributions are currently unavailable for this campaign.";
+  // const unavailableMsg =
+  //   campaign.message ||
+  //   "Contributions are currently unavailable for this campaign.";
 
   return (
     <main className="relative min-h-screen overflow-x-clip bg-[#F8F7FC] text-[#190D2E]">
@@ -1154,7 +1167,7 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
             aria-live="polite"
             className="border-t border-purple-100 bg-purple-50/90"
           >
-            <div className="mx-auto flex max-w-215 items-start gap-2.5 px-5 py-2.5 sm:px-6">
+            <div className="mx-auto flex max-w-215 items-start gap-2.5 px-5 py-2 sm:px-6">
               <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-purple-100 text-purple-700">
                 <FiMessageCircle size={14} />
               </span>
@@ -1175,9 +1188,7 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
         )}
       </div>
 
-      <div className="relative mx-auto max-w-215 px-5 pt-6 pb-32 sm:px-6"></div>
-
-      <div className="relative mx-auto max-w-215 px-5 pt-6 pb-32 sm:px-6">
+      <div className="relative mx-auto max-w-215 px-5 pt-3 pb-32 sm:px-6">
         {/* 2 - CURRENT DATE */}
         <div className="flex items-center justify-center">
           <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-[13px] font-semibold text-gray-600 shadow-sm ring-1 ring-purple-100">
@@ -1255,48 +1266,6 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
           </div>
         </div>
 
-        {/* CONTRIBUTE - HERO BREATHING BUTTON */}
-        <div className="relative mt-5">
-          {canContribute ? (
-            <Link
-              href={contributeHref}
-              className="contribute-breathe group relative flex w-full items-center gap-3 overflow-hidden rounded-[22px] bg-linear-to-r from-[#6D28D9] via-purple-600 to-[#A78BFA] px-5 py-4 text-white"
-            >
-              <span className="contribute-shine pointer-events-none absolute inset-y-0 w-1/3 bg-linear-to-r from-transparent via-white/30 to-transparent" />
-              <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/20 backdrop-blur">
-                <FiZap size={19} />
-              </span>
-              <span className="relative min-w-0 flex-1 text-left">
-                <span className="block font-['Bricolage_Grotesque'] text-[19px] leading-tight font-extrabold">
-                  Contribute Now
-                </span>
-                <span className="mt-0.5 block text-[13px] text-white/80">
-                  Tap to choose your amount
-                </span>
-              </span>
-              <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-purple-700">
-                <FiArrowRight size={17} className="contribute-arrow" />
-              </span>
-            </Link>
-          ) : (
-            <div className="w-full rounded-[22px] bg-purple-100/70 px-5 py-4 text-center ring-1 ring-purple-100">
-              <p className="text-sm font-bold text-purple-700">
-                Contributions paused
-              </p>
-              <p className="mt-1 text-xs leading-5 text-gray-500">
-                {unavailableMsg}
-              </p>
-            </div>
-          )}
-
-          {canContribute && (
-            <span
-              aria-hidden
-              className="contribute-ring pointer-events-none absolute inset-0 rounded-[22px] ring-2 ring-purple-500"
-            />
-          )}
-        </div>
-
         {/* 5 - TITLE + ABOUT + ORGANIZER */}
         <div className="mt-7">
           <h1 className="font-['Bricolage_Grotesque'] text-[30px] leading-[1.12] font-extrabold tracking-tight sm:text-[38px]">
@@ -1365,43 +1334,66 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
 
         {/* 7 - CONTRIBUTORS */}
         <section className="mt-8 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-purple-100 sm:p-6">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-purple-100 text-purple-700">
                 <FiUsers size={17} />
               </span>
-              <h2 className="font-['Bricolage_Grotesque'] text-lg font-bold">
-                Contributors
-              </h2>
+
+              <div>
+                <h2 className="font-['Bricolage_Grotesque'] text-lg font-bold">
+                  Contributors
+                </h2>
+
+                <p className="text-xs text-gray-400">
+                  {count.toLocaleString("en-NG")} supporters
+                </p>
+              </div>
             </div>
-            <span className="rounded-full bg-purple-50 px-3 py-1 text-xs font-bold text-purple-700">
-              {contributions.length} recent
-            </span>
+
+            {contributions.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setContributorsCollapsed(false);
+                  setContributorsOpen(true);
+                }}
+                aria-label="View all contributors"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-purple-50 text-purple-700 ring-1 ring-purple-100 transition hover:bg-purple-100 active:scale-95"
+              >
+                <FiArrowRight size={18} />
+              </button>
+            )}
           </div>
+
           <p className="mt-2 text-sm text-gray-500">
             Live support from people backing this campaign.
           </p>
+
           {contributions.length > 0 ? (
-            <div className="mt-5 divide-y divide-purple-50">
-              {contributions.map((c) => (
+            <div className="mt-4 divide-y divide-purple-50">
+              {contributions.slice(0, 4).map((c) => (
                 <div
                   key={c.id}
-                  className="flex items-center justify-between gap-3 py-4 first:pt-0 last:pb-0"
+                  className="flex items-center justify-between gap-3 py-3.5 first:pt-0 last:pb-0"
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-purple-600 to-purple-400 text-sm font-bold text-white">
                       {c.donor_name.charAt(0).toUpperCase()}
                     </span>
+
                     <div className="min-w-0">
                       <p className="truncate text-sm font-bold text-[#190D2E]">
                         {c.donor_name}
                       </p>
+
                       <p className="mt-0.5 text-xs text-gray-400">
                         {formatDate(c.contributed_at)}
                       </p>
                     </div>
                   </div>
-                  <span className="shrink-0 rounded-full bg-purple-50 px-3.5 py-2 text-sm font-extrabold text-purple-700">
+
+                  <span className="shrink-0 rounded-full bg-purple-50 px-3 py-2 text-xs font-extrabold text-purple-700 sm:text-sm">
                     {formatCurrency(c.amount, c.currency)}
                   </span>
                 </div>
@@ -1412,10 +1404,25 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
               <p className="font-semibold text-gray-600">
                 No contributions yet
               </p>
+
               <p className="mt-1 text-sm text-gray-400">
                 Be the first to appear on this live wall.
               </p>
             </div>
+          )}
+
+          {contributions.length > 4 && (
+            <button
+              type="button"
+              onClick={() => {
+                setContributorsCollapsed(false);
+                setContributorsOpen(true);
+              }}
+              className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-purple-50 py-3 text-sm font-bold text-purple-700 transition hover:bg-purple-100"
+            >
+              View all contributors
+              <FiArrowRight size={15} />
+            </button>
           )}
         </section>
 
@@ -1465,7 +1472,7 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
 
           {/* Comments list */}
           <div className="mt-5 space-y-5">
-            {comments.map((cm) => (
+            {comments.slice(0, 5).map((cm) => (
               <div key={cm.id} className="space-y-3">
                 {/* Original comment */}
                 <div className="flex gap-3">
@@ -1504,6 +1511,20 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
                     </button>
                   </div>
                 </div>
+
+                {comments.length > 5 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCommentsCollapsed(false);
+                      setCommentsOpen(true);
+                    }}
+                    className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-purple-50 py-3.5 text-sm font-bold text-purple-700 transition hover:bg-purple-100"
+                  >
+                    View all {comments.length} comments
+                    <FiArrowRight size={15} />
+                  </button>
+                )}
 
                 {/* Replies */}
                 {cm.replies && cm.replies.length > 0 && (
@@ -1704,6 +1725,268 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
           )}
         </div>
       </div>
+
+      {/* ALL CONTRIBUTORS MODAL */}
+      {contributorsOpen && (
+        <div
+          className="modal-backdrop fixed inset-0 z-100 flex items-end justify-center bg-[#190D2E]/45 p-0 backdrop-blur-sm sm:items-center sm:p-5"
+          onClick={() => setContributorsOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="contributors-modal-title"
+            className="modal-panel flex max-h-[88vh] w-full max-w-155 flex-col overflow-hidden rounded-t-[28px] bg-white shadow-2xl sm:rounded-[28px]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-purple-100 px-5 py-4 sm:px-6">
+              <div>
+                <p className="text-[11px] font-bold tracking-[0.14em] text-purple-600 uppercase">
+                  Campaign supporters
+                </p>
+
+                <h3
+                  id="contributors-modal-title"
+                  className="mt-1 font-['Bricolage_Grotesque'] text-lg font-bold"
+                >
+                  All Contributors
+                </h3>
+
+                <p className="mt-0.5 text-xs text-gray-400">
+                  {contributions.length} recent contributions
+                </p>
+              </div>
+
+              <div className="flex shrink-0 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setContributorsCollapsed((v) => !v)}
+                  aria-label="Collapse contributors"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-purple-50 text-purple-700 transition hover:bg-purple-100"
+                >
+                  <FiChevronDown
+                    size={18}
+                    className={`transition-transform duration-300 ${
+                      contributorsCollapsed ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setContributorsOpen(false)}
+                  aria-label="Close contributors"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-purple-50 text-purple-700 transition hover:bg-purple-100"
+                >
+                  <FiX size={18} />
+                </button>
+              </div>
+            </div>
+
+            <div
+              className="overflow-hidden transition-all duration-300 ease-in-out"
+              style={{
+                maxHeight: contributorsCollapsed ? 0 : "65vh",
+                opacity: contributorsCollapsed ? 0 : 1,
+              }}
+            >
+              <div className="max-h-[65vh] overflow-y-auto px-5 py-4 sm:px-6">
+                {contributions.length > 0 ? (
+                  <div className="divide-y divide-purple-50">
+                    {contributions.map((c) => (
+                      <div
+                        key={c.id}
+                        className="flex items-center justify-between gap-3 py-4 first:pt-0 last:pb-0"
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-purple-600 to-purple-400 text-sm font-bold text-white">
+                            {c.donor_name.charAt(0).toUpperCase()}
+                          </span>
+
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-bold text-[#190D2E]">
+                              {c.donor_name}
+                            </p>
+
+                            <p className="mt-1 text-xs text-gray-400">
+                              {formatDate(c.contributed_at)}
+                            </p>
+                          </div>
+                        </div>
+
+                        <span className="shrink-0 rounded-full bg-purple-50 px-3 py-2 text-xs font-extrabold text-purple-700 sm:text-sm">
+                          {formatCurrency(c.amount, c.currency)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="py-8 text-center text-sm text-gray-400">
+                    No contributors yet.
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="shrink-0 border-t border-purple-100 px-5 py-4 sm:px-6">
+              <button
+                type="button"
+                onClick={() => setContributorsOpen(false)}
+                className="w-full rounded-xl bg-[#6D28D9] py-3.5 text-sm font-bold text-white transition hover:brightness-110"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ALL COMMENTS MODAL */}
+      {commentsOpen && (
+        <div
+          className="modal-backdrop fixed inset-0 z-100 flex items-end justify-center bg-[#190D2E]/45 p-0 backdrop-blur-sm sm:items-center sm:p-5"
+          onClick={() => setCommentsOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="comments-modal-title"
+            className="modal-panel flex max-h-[90vh] w-full max-w-155 flex-col overflow-hidden rounded-t-[28px] bg-white shadow-2xl sm:rounded-[28px]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-purple-100 px-5 py-4 sm:px-6">
+              <div>
+                <p className="text-[11px] font-bold tracking-[0.14em] text-purple-600 uppercase">
+                  Community conversation
+                </p>
+
+                <h3
+                  id="comments-modal-title"
+                  className="mt-1 font-['Bricolage_Grotesque'] text-lg font-bold"
+                >
+                  All Comments
+                </h3>
+
+                <p className="mt-0.5 text-xs text-gray-400">
+                  {totalComments} comments and replies
+                </p>
+              </div>
+
+              <div className="flex shrink-0 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCommentsCollapsed((v) => !v)}
+                  aria-label="Collapse comments"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-purple-50 text-purple-700 transition hover:bg-purple-100"
+                >
+                  <FiChevronDown
+                    size={18}
+                    className={`transition-transform duration-300 ${
+                      commentsCollapsed ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setCommentsOpen(false)}
+                  aria-label="Close comments"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-purple-50 text-purple-700 transition hover:bg-purple-100"
+                >
+                  <FiX size={18} />
+                </button>
+              </div>
+            </div>
+
+            <div
+              className="overflow-hidden transition-all duration-300 ease-in-out"
+              style={{
+                maxHeight: commentsCollapsed ? 0 : "70vh",
+                opacity: commentsCollapsed ? 0 : 1,
+              }}
+            >
+              <div className="max-h-[70vh] space-y-5 overflow-y-auto px-5 py-5 sm:px-6">
+                {commentsLoading ? (
+                  <div className="flex items-center justify-center gap-2 py-8 text-sm text-purple-600">
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-purple-200 border-t-purple-600" />
+                    Loading comments...
+                  </div>
+                ) : comments.length > 0 ? (
+                  comments.map((cm) => (
+                    <div key={cm.id} className="space-y-3">
+                      <div className="flex gap-3">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-purple-100 text-sm font-bold text-purple-700">
+                          {(cm.name || "S").charAt(0).toUpperCase()}
+                        </span>
+
+                        <div className="min-w-0 flex-1">
+                          <div className="rounded-2xl rounded-tl-md bg-[#F8F7FC] px-4 py-3 ring-1 ring-purple-100/70">
+                            <p className="flex flex-wrap items-center gap-2 text-sm">
+                              <span className="font-bold text-[#190D2E]">
+                                {cm.name}
+                              </span>
+
+                              <span className="text-xs text-gray-400">
+                                {formatCommentDate(cm.created_at)}
+                              </span>
+                            </p>
+
+                            <p className="mt-1 text-sm leading-6 whitespace-pre-line text-gray-600">
+                              {cm.message}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+
+                      {cm.replies && cm.replies.length > 0 && (
+                        <div className="ml-9 space-y-3 border-l-2 border-purple-100 pl-4 sm:ml-12">
+                          {cm.replies.map((reply) => (
+                            <div key={reply.id} className="flex gap-2.5">
+                              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-purple-50 text-xs font-bold text-purple-700 ring-1 ring-purple-100">
+                                {(reply.name || "S").charAt(0).toUpperCase()}
+                              </span>
+
+                              <div className="min-w-0 flex-1 rounded-2xl rounded-tl-md bg-purple-50/60 px-3.5 py-3 ring-1 ring-purple-100/70">
+                                <p className="flex flex-wrap items-center gap-2 text-sm">
+                                  <span className="font-bold text-[#190D2E]">
+                                    {reply.name}
+                                  </span>
+
+                                  <span className="text-xs text-gray-400">
+                                    {formatCommentDate(reply.created_at)}
+                                  </span>
+                                </p>
+
+                                <p className="mt-1 text-sm leading-6 whitespace-pre-line text-gray-600">
+                                  {reply.message}
+                                </p>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ))
+                ) : (
+                  <p className="py-8 text-center text-sm text-gray-400">
+                    No comments yet.
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="shrink-0 border-t border-purple-100 px-5 py-4 sm:px-6">
+              <button
+                type="button"
+                onClick={() => setCommentsOpen(false)}
+                className="w-full rounded-xl bg-[#6D28D9] py-3.5 text-sm font-bold text-white transition hover:brightness-110"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ABOUT MODAL */}
       {aboutOpen && (
