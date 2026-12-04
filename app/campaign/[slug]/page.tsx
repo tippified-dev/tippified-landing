@@ -1450,6 +1450,39 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
           </span>
         </button>
 
+        {/* FOLLOW + REPORT */}
+        <div className="mt-4 grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              setFollowError("");
+              setFollowMessage("");
+              setFollowModalOpen(true);
+            }}
+            className={`flex min-h-14 items-center justify-center gap-2 rounded-2xl px-4 py-4 font-bold transition active:scale-[0.98] ${
+              isFollowing
+                ? "bg-purple-100 text-purple-800 ring-1 ring-purple-200"
+                : "bg-white text-purple-700 shadow-sm ring-1 ring-purple-200 hover:bg-purple-50"
+            }`}
+          >
+            <FiUsers size={19} />
+            <span>{isFollowing ? "Following" : "Follow"}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setReportError("");
+              setReportMessage("");
+              setReportModalOpen(true);
+            }}
+            className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-white px-4 py-4 font-bold text-gray-600 shadow-sm ring-1 ring-gray-200 transition hover:bg-gray-50 active:scale-[0.98]"
+          >
+            <FiFlag size={18} />
+            <span>Report</span>
+          </button>
+        </div>
+
         {/* 7 - CONTRIBUTORS */}
         <section className="mt-8 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-purple-100 sm:p-6">
           <div className="flex items-center justify-between gap-3">
@@ -1811,39 +1844,6 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
             contributions come in.
           </p>
         </div>
-      </div>
-
-      {/* FOLLOW + REPORT */}
-      <div className="mt-4 grid grid-cols-2 gap-3">
-        <button
-          type="button"
-          onClick={() => {
-            setFollowError("");
-            setFollowMessage("");
-            setFollowModalOpen(true);
-          }}
-          className={`flex min-h-14 items-center justify-center gap-2 rounded-2xl px-4 py-4 font-bold transition active:scale-[0.98] ${
-            isFollowing
-              ? "bg-purple-100 text-purple-800 ring-1 ring-purple-200"
-              : "bg-white text-purple-700 shadow-sm ring-1 ring-purple-200 hover:bg-purple-50"
-          }`}
-        >
-          <FiUsers size={19} />
-          <span>{isFollowing ? "Following" : "Follow"}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setReportError("");
-            setReportMessage("");
-            setReportModalOpen(true);
-          }}
-          className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-white px-4 py-4 font-bold text-gray-600 shadow-sm ring-1 ring-gray-200 transition hover:bg-gray-50 active:scale-[0.98]"
-        >
-          <FiFlag size={18} />
-          <span>Report</span>
-        </button>
       </div>
 
       {/* STICKY BOTTOM CONTRIBUTE - always in reach */}
