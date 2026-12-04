@@ -46,6 +46,23 @@ interface CrowdfundingAccount {
   created_at?: string;
 }
 
+interface PaystackBank {
+  name: string;
+  code: string | number;
+}
+
+interface OrganizationBankAccountResponse {
+  message?: string;
+  error?: string;
+  bank_account?: {
+    bank_name: string;
+    account_name: string;
+    account_number: string;
+    verification_status: string;
+    verified_at: string | null;
+  };
+}
+
 interface CrowdfundingSubscription {
   plan: string;
   is_pro: boolean;
@@ -378,6 +395,16 @@ export default function CrowdfundingDashboard() {
   const [subscriptionLoading, setSubscriptionLoading] = useState(false);
 
   const [subscriptionError, setSubscriptionError] = useState("");
+  const [bankAccountModalOpen, setBankAccountModalOpen] = useState(false);
+  const [banks, setBanks] = useState<PaystackBank[]>([]);
+  const [banksLoading, setBanksLoading] = useState(false);
+
+  const [selectedBank, setSelectedBank] = useState("");
+  const [bankAccountNumber, setBankAccountNumber] = useState("");
+
+  const [bankAccountLoading, setBankAccountLoading] = useState(false);
+  const [bankAccountError, setBankAccountError] = useState("");
+  const [bankAccountSuccess, setBankAccountSuccess] = useState("");
 
   const [logoutError, setLogoutError] = useState("");
   type OrganizationVerificationStatus =
@@ -655,6 +682,116 @@ export default function CrowdfundingDashboard() {
     // as their respective features are implemented.
   };
 
+  const fetchBanks = async () => {
+    setBanksLoading(true);
+    setBankAccountError("");
+
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/crowdfunding/organization/bank-account/`,
+        {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+          headers: {
+            Accept: "application/json",
+          },
+        },
+      );
+
+      const data: unknown = await response.json();
+
+      if (!response.ok || !Array.isArray(data)) {
+        throw new Error("Unable to retrieve available banks.");
+      }
+
+      setBanks(data as PaystackBank[]);
+    } catch (error) {
+      setBankAccountError(
+        error instanceof Error ? error.message : "Unable to retrieve banks.",
+      );
+    } finally {
+      setBanksLoading(false);
+    }
+  };
+
+  const handleSaveBankAccount = async (
+    event: React.FormEvent<HTMLFormElement>,
+  ) => {
+    event.preventDefault();
+
+    if (!selectedBank || !bankAccountNumber.trim()) {
+      setBankAccountError(
+        "Please select a bank and enter your account number.",
+      );
+      return;
+    }
+
+    setBankAccountLoading(true);
+    setBankAccountError("");
+    setBankAccountSuccess("");
+
+    try {
+      const csrfResponse = await fetch(
+        `${API_BASE_URL}/api/crowdfunding/csrf/`,
+        {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+          headers: { Accept: "application/json" },
+        },
+      );
+
+      const csrfData: { csrfToken?: string } = await csrfResponse.json();
+
+      if (!csrfResponse.ok || !csrfData.csrfToken) {
+        throw new Error("Unable to verify your session. Please try again.");
+      }
+
+      const bank = banks.find((item) => String(item.code) === selectedBank);
+
+      if (!bank) {
+        throw new Error("Please select a valid bank.");
+      }
+
+      const response = await fetch(
+        `${API_BASE_URL}/api/crowdfunding/organization/bank-account/`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfData.csrfToken,
+          },
+          body: JSON.stringify({
+            bank_name: bank.name,
+            bank_code: String(bank.code),
+            account_number: bankAccountNumber.trim(),
+          }),
+        },
+      );
+
+      const data: OrganizationBankAccountResponse = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Unable to save your bank account.");
+      }
+
+      setBankAccountSuccess(data.message || "Bank account saved successfully.");
+      setBankAccountNumber("");
+      setSelectedBank("");
+    } catch (error) {
+      setBankAccountError(
+        error instanceof Error
+          ? error.message
+          : "Something went wrong. Please try again.",
+      );
+    } finally {
+      setBankAccountLoading(false);
+    }
+  };
+
   if (loading) {
     return (
       <main
@@ -796,6 +933,22 @@ export default function CrowdfundingDashboard() {
                 onClick={() => handleNavigation(item.label)}
               />
             ))}
+
+            {account.account_type === "organisation" && (
+              <SidebarItem
+                item={{
+                  label: "Bank account",
+                  icon: FiCreditCard,
+                }}
+                onClick={() => {
+                  setSidebarOpen(false);
+                  setBankAccountModalOpen(true);
+                  setBankAccountError("");
+                  setBankAccountSuccess("");
+                  fetchBanks();
+                }}
+              />
+            )}
           </nav>
 
           {/* HELP CARD */}
@@ -1024,6 +1177,160 @@ export default function CrowdfundingDashboard() {
                 <FiArrowRight size={16} />
               </button>
             </section>
+          )}
+          {bankAccountModalOpen && (
+            <div
+              className="fixed inset-0 z-100 flex items-center justify-center bg-[#190D2E]/45 px-5 py-8 backdrop-blur-sm"
+              onClick={() => setBankAccountModalOpen(false)}
+            >
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="bank-account-title"
+                className="w-full max-w-lg overflow-hidden rounded-[28px] bg-white shadow-2xl"
+                onClick={(event) => event.stopPropagation()}
+              >
+                <div className="flex items-center justify-between border-b border-zinc-100 px-7 py-6">
+                  <div>
+                    <h3
+                      id="bank-account-title"
+                      className={`${fredoka.className} text-xl font-bold text-[#190D2E]`}
+                    >
+                      Organisation bank account
+                    </h3>
+
+                    <p className="mt-1 text-sm text-zinc-400">
+                      Add the bank account your organisation receives payouts
+                      into.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setBankAccountModalOpen(false)}
+                    className="flex h-10 w-10 items-center justify-center rounded-xl text-zinc-400 hover:bg-zinc-100"
+                    aria-label="Close"
+                  >
+                    <FiX size={20} />
+                  </button>
+                </div>
+
+                <form
+                  onSubmit={handleSaveBankAccount}
+                  className="space-y-5 p-7"
+                >
+                  <div>
+                    <label className="mb-2 block text-sm font-semibold text-zinc-700">
+                      Bank
+                    </label>
+
+                    <select
+                      value={selectedBank}
+                      onChange={(event) => setSelectedBank(event.target.value)}
+                      disabled={banksLoading || bankAccountLoading}
+                      className="h-14 w-full rounded-xl border border-zinc-200 bg-white px-4 text-sm outline-none transition focus:border-purple-500 focus:ring-4 focus:ring-purple-100 disabled:bg-zinc-50"
+                    >
+                      <option value="">
+                        {banksLoading ? "Loading banks..." : "Select your bank"}
+                      </option>
+
+                      {banks.map((bank) => (
+                        <option key={bank.code} value={String(bank.code)}>
+                          {bank.name}
+                        </option>
+                      ))}
+                    </select>
+
+                    {!banksLoading && banks.length === 0 && (
+                      <button
+                        type="button"
+                        onClick={fetchBanks}
+                        className="mt-2 text-xs font-semibold text-[#6D28D9]"
+                      >
+                        Retry loading banks
+                      </button>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="mb-2 block text-sm font-semibold text-zinc-700">
+                      Account number
+                    </label>
+
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      maxLength={10}
+                      value={bankAccountNumber}
+                      onChange={(event) =>
+                        setBankAccountNumber(
+                          event.target.value.replace(/\D/g, "").slice(0, 10),
+                        )
+                      }
+                      placeholder="Enter your 10-digit account number"
+                      disabled={bankAccountLoading}
+                      className="h-14 w-full rounded-xl border border-zinc-200 px-4 text-base outline-none transition focus:border-purple-500 focus:ring-4 focus:ring-purple-100"
+                    />
+                  </div>
+
+                  <div className="rounded-xl border border-purple-100 bg-purple-50 p-4">
+                    <div className="flex items-start gap-3">
+                      <FiShield
+                        className="mt-0.5 shrink-0 text-[#6D28D9]"
+                        size={18}
+                      />
+
+                      <p className="text-xs leading-6 text-zinc-600">
+                        Your account details will be resolved through Paystack.
+                        The account holder&apos;s name must match your
+                        registered organisation name.
+                      </p>
+                    </div>
+                  </div>
+
+                  {bankAccountError && (
+                    <div className="rounded-xl border border-red-100 bg-red-50 px-4 py-3">
+                      <p className="text-sm leading-6 text-red-600">
+                        {bankAccountError}
+                      </p>
+                    </div>
+                  )}
+
+                  {bankAccountSuccess && (
+                    <div className="rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3">
+                      <p className="text-sm leading-6 text-emerald-700">
+                        {bankAccountSuccess}
+                      </p>
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={
+                      bankAccountLoading ||
+                      banksLoading ||
+                      banks.length === 0 ||
+                      !selectedBank ||
+                      bankAccountNumber.length !== 10
+                    }
+                    className="flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-[#6D28D9] text-sm font-bold text-white transition hover:bg-[#5B21B6] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {bankAccountLoading ? (
+                      <>
+                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                        Verifying account...
+                      </>
+                    ) : (
+                      <>
+                        <FiCheckCircle size={17} />
+                        Verify and save bank account
+                      </>
+                    )}
+                  </button>
+                </form>
+              </div>
+            </div>
           )}
 
           {/* ORGANISATION KYC NOTICE */}
