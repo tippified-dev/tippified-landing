@@ -9,9 +9,11 @@ import {
   FiArrowRight,
   FiBookOpen,
   FiCalendar,
+  FiCheckCircle,
   FiChevronDown,
   FiExternalLink,
   FiFileText,
+  FiFlag,
   FiImage,
   FiMessageCircle,
   FiSend,
@@ -61,6 +63,13 @@ interface CampaignCommentReply {
   name: string;
   message: string;
   created_at: string;
+}
+
+interface CampaignActionResponse {
+  message?: string;
+  error?: string;
+  is_following?: boolean;
+  total_reports?: number;
 }
 
 interface CampaignComment {
@@ -286,6 +295,24 @@ export default function PublicCampaignPage() {
 
   const [docsOpen, setDocsOpen] = useState(false);
   const [selectedDoc, setSelectedDoc] = useState(0);
+
+  const [followModalOpen, setFollowModalOpen] = useState(false);
+  const [reportModalOpen, setReportModalOpen] = useState(false);
+
+  const [followEmail, setFollowEmail] = useState("");
+  const [reportEmail, setReportEmail] = useState("");
+  const [reportReason, setReportReason] = useState("");
+
+  const [followSubmitting, setFollowSubmitting] = useState(false);
+  const [reportSubmitting, setReportSubmitting] = useState(false);
+
+  const [followMessage, setFollowMessage] = useState("");
+  const [reportMessage, setReportMessage] = useState("");
+
+  const [followError, setFollowError] = useState("");
+  const [reportError, setReportError] = useState("");
+
+  const [isFollowing, setIsFollowing] = useState(false);
 
   // Contributors modal
   const [contributorsOpen, setContributorsOpen] = useState(false);
@@ -940,6 +967,97 @@ export default function PublicCampaignPage() {
       </div>
     );
   }
+
+  const handleFollowCampaign = async (
+    event: React.FormEvent<HTMLFormElement>,
+  ) => {
+    event.preventDefault();
+
+    setFollowSubmitting(true);
+    setFollowError("");
+    setFollowMessage("");
+
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/crowdfunding/public/campaigns/${encodeURIComponent(slug)}/follow/`,
+        {
+          method: "POST",
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            email: followEmail.trim().toLowerCase(),
+          }),
+        },
+      );
+
+      const data: CampaignActionResponse = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.error || data.message || "Unable to follow this campaign.",
+        );
+      }
+
+      setIsFollowing(Boolean(data.is_following));
+      setFollowMessage(data.message || "You are now following this campaign.");
+    } catch (error) {
+      setFollowError(
+        error instanceof Error
+          ? error.message
+          : "Something went wrong. Please try again.",
+      );
+    } finally {
+      setFollowSubmitting(false);
+    }
+  };
+
+  const handleReportCampaign = async (
+    event: React.FormEvent<HTMLFormElement>,
+  ) => {
+    event.preventDefault();
+
+    setReportSubmitting(true);
+    setReportError("");
+    setReportMessage("");
+
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/crowdfunding/public/campaigns/${encodeURIComponent(slug)}/report/`,
+        {
+          method: "POST",
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            email: reportEmail.trim().toLowerCase(),
+            reason: reportReason.trim(),
+          }),
+        },
+      );
+
+      const data: CampaignActionResponse = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.error || data.message || "Unable to submit your report.",
+        );
+      }
+
+      setReportMessage(data.message || "Your report has been submitted.");
+      setReportReason("");
+    } catch (error) {
+      setReportError(
+        error instanceof Error
+          ? error.message
+          : "Something went wrong. Please try again.",
+      );
+    } finally {
+      setReportSubmitting(false);
+    }
+  };
 
   if (error || !campaign) {
     return (
@@ -1695,6 +1813,39 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
         </div>
       </div>
 
+      {/* FOLLOW + REPORT */}
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        <button
+          type="button"
+          onClick={() => {
+            setFollowError("");
+            setFollowMessage("");
+            setFollowModalOpen(true);
+          }}
+          className={`flex min-h-14 items-center justify-center gap-2 rounded-2xl px-4 py-4 font-bold transition active:scale-[0.98] ${
+            isFollowing
+              ? "bg-purple-100 text-purple-800 ring-1 ring-purple-200"
+              : "bg-white text-purple-700 shadow-sm ring-1 ring-purple-200 hover:bg-purple-50"
+          }`}
+        >
+          <FiUsers size={19} />
+          <span>{isFollowing ? "Following" : "Follow"}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setReportError("");
+            setReportMessage("");
+            setReportModalOpen(true);
+          }}
+          className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-white px-4 py-4 font-bold text-gray-600 shadow-sm ring-1 ring-gray-200 transition hover:bg-gray-50 active:scale-[0.98]"
+        >
+          <FiFlag size={18} />
+          <span>Report</span>
+        </button>
+      </div>
+
       {/* STICKY BOTTOM CONTRIBUTE - always in reach */}
       <div className="fixed inset-x-0 bottom-0 z-50 border-t border-purple-100 bg-white/88 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl">
         <div className="mx-auto flex max-w-215 items-center justify-between gap-3 px-5 py-3 sm:px-6">
@@ -2073,6 +2224,223 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
                 Done
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* FOLLOW CAMPAIGN MODAL */}
+      {followModalOpen && (
+        <div
+          className="modal-backdrop fixed inset-0 z-100 flex items-end justify-center bg-[#190D2E]/50 p-0 backdrop-blur-sm sm:items-center sm:p-5"
+          onClick={() => setFollowModalOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="follow-modal-title"
+            className="modal-panel w-full max-w-115 overflow-hidden rounded-t-[28px] bg-white shadow-2xl sm:rounded-[28px]"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-purple-100 px-5 py-5 sm:px-6">
+              <div className="flex items-center gap-3">
+                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-purple-100 text-purple-700">
+                  <FiUsers size={22} />
+                </span>
+
+                <div>
+                  <h3
+                    id="follow-modal-title"
+                    className="font-['Bricolage_Grotesque'] text-xl font-bold"
+                  >
+                    Follow campaign
+                  </h3>
+                  <p className="mt-1 text-base text-gray-500">
+                    Stay connected with this campaign.
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setFollowModalOpen(false)}
+                aria-label="Close follow modal"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-purple-50 text-purple-700 transition hover:bg-purple-100"
+              >
+                <FiX size={19} />
+              </button>
+            </div>
+
+            <form onSubmit={handleFollowCampaign} className="px-5 py-6 sm:px-6">
+              <p className="text-base leading-7 text-gray-600">
+                Enter the email address you used when contributing to this
+                campaign. Following lets you stay connected with its progress.
+              </p>
+
+              <label
+                htmlFor="follow-email"
+                className="mt-5 block font-bold text-[#190D2E]"
+              >
+                Supporter email
+              </label>
+
+              <input
+                id="follow-email"
+                type="email"
+                required
+                autoComplete="email"
+                value={followEmail}
+                onChange={(event) => setFollowEmail(event.target.value)}
+                placeholder="Enter your contribution email"
+                className="mt-2 w-full rounded-xl border border-purple-100 bg-[#F8F7FC] px-4 py-4 text-base text-[#190D2E] outline-none placeholder:text-gray-400 focus:border-purple-400 focus:bg-white"
+              />
+
+              {followError && (
+                <p className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-base leading-6 text-red-600">
+                  {followError}
+                </p>
+              )}
+
+              {followMessage && (
+                <div className="mt-4 flex items-start gap-3 rounded-xl bg-emerald-50 px-4 py-3 text-base leading-6 text-emerald-700">
+                  <FiCheckCircle className="mt-1 shrink-0" size={19} />
+                  <p>{followMessage}</p>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={
+                  followSubmitting || !followEmail.trim() || isFollowing
+                }
+                className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-linear-to-r from-[#6D28D9] to-purple-500 px-5 py-4 font-bold text-white transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <FiUsers size={18} />
+                {followSubmitting
+                  ? "Processing..."
+                  : isFollowing
+                    ? "Already following"
+                    : "Follow campaign"}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* REPORT CAMPAIGN MODAL */}
+      {reportModalOpen && (
+        <div
+          className="modal-backdrop fixed inset-0 z-100 flex items-end justify-center bg-[#190D2E]/50 p-0 backdrop-blur-sm sm:items-center sm:p-5"
+          onClick={() => setReportModalOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="report-modal-title"
+            className="modal-panel w-full max-w-115 overflow-hidden rounded-t-[28px] bg-white shadow-2xl sm:rounded-[28px]"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-purple-100 px-5 py-5 sm:px-6">
+              <div className="flex items-center gap-3">
+                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-red-50 text-red-600">
+                  <FiFlag size={21} />
+                </span>
+
+                <div>
+                  <h3
+                    id="report-modal-title"
+                    className="font-['Bricolage_Grotesque'] text-xl font-bold"
+                  >
+                    Report campaign
+                  </h3>
+                  <p className="mt-1 text-base text-gray-500">
+                    Help us keep the community safe.
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setReportModalOpen(false)}
+                aria-label="Close report modal"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-purple-50 text-purple-700 transition hover:bg-purple-100"
+              >
+                <FiX size={19} />
+              </button>
+            </div>
+
+            <form onSubmit={handleReportCampaign} className="px-5 py-6 sm:px-6">
+              <p className="text-base leading-7 text-gray-600">
+                If something about this campaign concerns you, tell us what
+                happened. Our team will review your report.
+              </p>
+
+              <label
+                htmlFor="report-email"
+                className="mt-5 block font-bold text-[#190D2E]"
+              >
+                Supporter email
+              </label>
+
+              <input
+                id="report-email"
+                type="email"
+                required
+                autoComplete="email"
+                value={reportEmail}
+                onChange={(event) => setReportEmail(event.target.value)}
+                placeholder="Enter your contribution email"
+                className="mt-2 w-full rounded-xl border border-purple-100 bg-[#F8F7FC] px-4 py-4 text-base text-[#190D2E] outline-none placeholder:text-gray-400 focus:border-purple-400 focus:bg-white"
+              />
+
+              <label
+                htmlFor="report-reason"
+                className="mt-5 block font-bold text-[#190D2E]"
+              >
+                Why are you reporting this campaign?
+              </label>
+
+              <textarea
+                id="report-reason"
+                required
+                rows={5}
+                minLength={10}
+                maxLength={5000}
+                value={reportReason}
+                onChange={(event) => setReportReason(event.target.value)}
+                placeholder="Explain your concern in detail..."
+                className="mt-2 w-full resize-none rounded-xl border border-purple-100 bg-[#F8F7FC] px-4 py-4 text-base leading-7 text-[#190D2E] outline-none placeholder:text-gray-400 focus:border-purple-400 focus:bg-white"
+              />
+
+              <p className="mt-2 text-right text-base text-gray-400">
+                {reportReason.length.toLocaleString("en-NG")} / 5,000
+              </p>
+
+              {reportError && (
+                <p className="mt-3 rounded-xl bg-red-50 px-4 py-3 text-base leading-6 text-red-600">
+                  {reportError}
+                </p>
+              )}
+
+              {reportMessage && (
+                <div className="mt-3 flex items-start gap-3 rounded-xl bg-emerald-50 px-4 py-3 text-base leading-6 text-emerald-700">
+                  <FiCheckCircle className="mt-1 shrink-0" size={19} />
+                  <p>{reportMessage}</p>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={
+                  reportSubmitting ||
+                  !reportEmail.trim() ||
+                  reportReason.trim().length < 10
+                }
+                className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#190D2E] px-5 py-4 font-bold text-white transition hover:bg-[#2D1850] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <FiFlag size={18} />
+                {reportSubmitting ? "Submitting report..." : "Submit report"}
+              </button>
+            </form>
           </div>
         </div>
       )}
