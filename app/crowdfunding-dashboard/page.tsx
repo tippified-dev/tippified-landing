@@ -50,17 +50,19 @@ interface PaystackBank {
   name: string;
   code: string | number;
 }
+interface SavedOrganizationBankAccount {
+  bank_name: string;
+  account_name: string;
+  account_number: string;
+  verification_status: "pending" | "verified" | "failed";
+  verified_at: string | null;
+}
 
 interface OrganizationBankAccountResponse {
   message?: string;
   error?: string;
-  bank_account?: {
-    bank_name: string;
-    account_name: string;
-    account_number: string;
-    verification_status: string;
-    verified_at: string | null;
-  };
+  banks?: PaystackBank[];
+  bank_account?: SavedOrganizationBankAccount | null;
 }
 
 interface CrowdfundingSubscription {
@@ -391,6 +393,10 @@ export default function CrowdfundingDashboard() {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [subscription, setSubscription] =
     useState<CrowdfundingSubscriptionResponse | null>(null);
+  const [savedBankAccount, setSavedBankAccount] =
+    useState<SavedOrganizationBankAccount | null>(null);
+
+  const [bankAccountFetching, setBankAccountFetching] = useState(false);
 
   const [subscriptionLoading, setSubscriptionLoading] = useState(false);
 
@@ -684,6 +690,7 @@ export default function CrowdfundingDashboard() {
 
   const fetchBanks = async () => {
     setBanksLoading(true);
+    setBankAccountFetching(true);
     setBankAccountError("");
 
     try {
@@ -699,19 +706,23 @@ export default function CrowdfundingDashboard() {
         },
       );
 
-      const data: unknown = await response.json();
+      const data: OrganizationBankAccountResponse = await response.json();
 
-      if (!response.ok || !Array.isArray(data)) {
-        throw new Error("Unable to retrieve available banks.");
+      if (!response.ok) {
+        throw new Error(data.error || "Unable to retrieve bank details.");
       }
 
-      setBanks(data as PaystackBank[]);
+      setBanks(data.banks ?? []);
+      setSavedBankAccount(data.bank_account ?? null);
     } catch (error) {
       setBankAccountError(
-        error instanceof Error ? error.message : "Unable to retrieve banks.",
+        error instanceof Error
+          ? error.message
+          : "Unable to retrieve bank details.",
       );
     } finally {
       setBanksLoading(false);
+      setBankAccountFetching(false);
     }
   };
 
@@ -779,6 +790,7 @@ export default function CrowdfundingDashboard() {
       }
 
       setBankAccountSuccess(data.message || "Bank account saved successfully.");
+      await fetchBanks();
       setBankAccountNumber("");
       setSelectedBank("");
     } catch (error) {
@@ -1528,10 +1540,108 @@ export default function CrowdfundingDashboard() {
                 </div>
               </div>
 
+              {account.account_type === "organisation" && (
+                <div className="border-t border-zinc-100 pt-6">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <h4 className="text-sm font-bold text-[#190D2E]">
+                        Organisation bank account
+                      </h4>
+
+                      <p className="mt-1 text-xs text-zinc-400">
+                        Your registered payout bank account.
+                      </p>
+                    </div>
+
+                    {savedBankAccount?.verification_status === "verified" ? (
+                      <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-600">
+                        <FiCheckCircle size={13} />
+                        Verified
+                      </span>
+                    ) : (
+                      <span className="shrink-0 rounded-full bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-600">
+                        Not added
+                      </span>
+                    )}
+                  </div>
+
+                  {bankAccountFetching ? (
+                    <div className="mt-5 space-y-3">
+                      <div className="h-4 w-2/3 animate-pulse rounded bg-zinc-100" />
+                      <div className="h-4 w-1/2 animate-pulse rounded bg-zinc-100" />
+                      <div className="h-4 w-3/4 animate-pulse rounded bg-zinc-100" />
+                    </div>
+                  ) : savedBankAccount ? (
+                    <div className="mt-5 space-y-4 rounded-2xl border border-purple-100 bg-[#FAF8FF] p-4">
+                      <div>
+                        <p className="text-xs text-zinc-400">Bank name</p>
+                        <p className="mt-1 text-sm font-semibold text-[#190D2E]">
+                          {savedBankAccount.bank_name}
+                        </p>
+                      </div>
+
+                      <div>
+                        <p className="text-xs text-zinc-400">Account name</p>
+                        <p className="mt-1 text-sm font-semibold text-[#190D2E]">
+                          {savedBankAccount.account_name}
+                        </p>
+                      </div>
+
+                      <div>
+                        <p className="text-xs text-zinc-400">Account number</p>
+                        <p className="mt-1 text-sm font-semibold tracking-wider text-[#190D2E]">
+                          {savedBankAccount.account_number}
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBankAccountError("");
+                          setBankAccountSuccess("");
+                          setBankAccountModalOpen(true);
+                          fetchBanks();
+                        }}
+                        className="pt-1 text-sm font-bold text-[#7C3AED] transition hover:text-[#5B21B6]"
+                      >
+                        Change bank account
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="mt-5 rounded-2xl border border-dashed border-purple-200 bg-purple-50/50 p-5 text-center">
+                      <FiCreditCard
+                        className="mx-auto text-[#8B5CF6]"
+                        size={23}
+                      />
+
+                      <p className="mt-3 text-sm font-semibold text-[#190D2E]">
+                        No bank account added yet
+                      </p>
+
+                      <p className="mt-1 text-xs leading-5 text-zinc-400">
+                        Add your organisation&apos;s bank account to complete
+                        your payout details.
+                      </p>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBankAccountError("");
+                          setBankAccountSuccess("");
+                          setBankAccountModalOpen(true);
+                          fetchBanks();
+                        }}
+                        className="mt-4 rounded-xl bg-[#7C3AED] px-5 py-2.5 text-xs font-bold text-white transition hover:bg-[#6D28D9]"
+                      >
+                        Add bank account
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="mt-8 rounded-xl bg-[#F8F5FF] p-5">
                 <div className="flex items-center gap-2.5">
-                  <FiHeart className="text-[#7C3AED]" size={17} />
-
                   <p className="text-sm font-bold leading-6 text-[#190D2E]">
                     Your cause matters.
                   </p>
