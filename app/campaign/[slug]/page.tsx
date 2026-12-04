@@ -1512,20 +1512,6 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
                   </div>
                 </div>
 
-                {comments.length > 5 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCommentsCollapsed(false);
-                      setCommentsOpen(true);
-                    }}
-                    className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-purple-50 py-3.5 text-sm font-bold text-purple-700 transition hover:bg-purple-100"
-                  >
-                    View all {comments.length} comments
-                    <FiArrowRight size={15} />
-                  </button>
-                )}
-
                 {/* Replies */}
                 {cm.replies && cm.replies.length > 0 && (
                   <div className="ml-9 space-y-3 border-l-2 border-purple-100 pl-4 sm:ml-12">
@@ -1621,6 +1607,19 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
               </div>
             ))}
           </div>
+          {comments.length > 5 && (
+            <button
+              type="button"
+              onClick={() => {
+                setCommentsCollapsed(false);
+                setCommentsOpen(true);
+              }}
+              className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-purple-50 py-3.5 text-sm font-bold text-purple-700 transition hover:bg-purple-100"
+            >
+              View all {comments.length} comments
+              <FiArrowRight size={15} />
+            </button>
+          )}
 
           {/* New comment form */}
           {replyingTo === null && (
