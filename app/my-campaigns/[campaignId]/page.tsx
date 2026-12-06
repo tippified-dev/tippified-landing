@@ -517,6 +517,11 @@ export default function CampaignDetailsPage() {
     },
   ];
 
+  console.log("Campaign analytics:", {
+    views: campaign.view_count,
+    uniqueViews: campaign.unique_view_count,
+  });
+
   return (
     <main
       className={`${bricolage.className} relative min-h-screen overflow-hidden bg-[#F8F8FC] px-4 py-8 sm:px-6 lg:px-10`}
