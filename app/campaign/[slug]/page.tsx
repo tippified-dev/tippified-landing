@@ -1475,7 +1475,8 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
 
             <span className="inline-flex items-center gap-1.5 font-semibold text-purple-600">
               <FiEye size={15} />
-              {current.view_count.toLocaleString("en-NG")} views
+              {current.view_count.toLocaleString("en-NG")}{" "}
+              {current.view_count === 1 ? "view" : "views"}
             </span>
 
             <span>Goal {formatCurrency(target, fund.currency)}</span>
