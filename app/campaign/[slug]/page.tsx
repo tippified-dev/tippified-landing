@@ -12,6 +12,7 @@ import {
   FiCheckCircle,
   FiChevronDown,
   FiExternalLink,
+  FiEye,
   FiFileText,
   FiFlag,
   FiImage,
@@ -98,6 +99,8 @@ interface CampaignResponse {
     name: string;
     slug: string;
     status: string;
+    view_count: number;
+    unique_view_count: number;
     about: string;
     category: string | null;
     location: string | null;
@@ -124,6 +127,14 @@ interface CampaignResponse {
   subscription_active: boolean;
   can_receive_contributions: boolean;
   message?: string;
+}
+
+interface CampaignViewRecordResponse {
+  success: boolean;
+  counted: boolean;
+  unique: boolean;
+  view_count: number;
+  unique_view_count: number;
 }
 
 function formatCurrency(amount: string | number, currency: string): string {
@@ -282,6 +293,64 @@ function getCampaignWebSocketUrl(slug: string): string {
   return `wss://api.tippified.com/ws/crowdfunding/${encodedSlug}/`;
 }
 
+function getCampaignVisitorId(): string {
+  const storageKey = "tippified_campaign_visitor_id";
+  const existingId = window.localStorage.getItem(storageKey);
+
+  const uuidPattern =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+  if (existingId && uuidPattern.test(existingId)) {
+    return existingId;
+  }
+
+  const visitorId = window.crypto.randomUUID();
+
+  window.localStorage.setItem(storageKey, visitorId);
+
+  return visitorId;
+}
+
+async function recordCampaignView(
+  slug: string,
+): Promise<CampaignViewRecordResponse | null> {
+  try {
+    const visitorId = getCampaignVisitorId();
+
+    const response = await fetch(
+      `${API_BASE_URL}/api/crowdfunding/public/campaigns/${encodeURIComponent(slug)}/view/`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          visitor_id: visitorId,
+        }),
+        keepalive: true,
+      },
+    );
+
+    if (!response.ok) return null;
+
+    const data = (await response.json()) as CampaignViewRecordResponse;
+
+    if (
+      !data.success ||
+      typeof data.view_count !== "number" ||
+      typeof data.unique_view_count !== "number"
+    ) {
+      return null;
+    }
+
+    return data;
+  } catch {
+    // Analytics failures must never interrupt campaign browsing.
+    return null;
+  }
+}
+
 export default function PublicCampaignPage() {
   const params = useParams<{ slug: string }>();
   const slug = params.slug;
@@ -393,6 +462,29 @@ export default function PublicCampaignPage() {
         }
 
         setCampaign(data);
+
+        // Record one campaign visit after the initial successful page load.
+        // Do not record again during the 12-second background refresh.
+        if (!silent) {
+          void recordCampaignView(slug).then((viewData) => {
+            if (!viewData) return;
+
+            setCampaign((previous) => {
+              if (!previous || previous.campaign.slug !== slug) {
+                return previous;
+              }
+
+              return {
+                ...previous,
+                campaign: {
+                  ...previous.campaign,
+                  view_count: viewData.view_count,
+                  unique_view_count: viewData.unique_view_count,
+                },
+              };
+            });
+          });
+        }
       } catch (err) {
         if (err instanceof Error && err.name === "AbortError") return;
 
@@ -1378,8 +1470,14 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
               <span className="progress-shimmer absolute inset-y-0 w-1/2 bg-white/40 blur-sm" />
             </div>
           </div>
-          <div className="mt-3 flex items-center justify-between text-xs text-gray-400">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs text-gray-400">
             <span>{count.toLocaleString("en-NG")} supporters</span>
+
+            <span className="inline-flex items-center gap-1.5 font-semibold text-purple-600">
+              <FiEye size={15} />
+              {current.view_count.toLocaleString("en-NG")} views
+            </span>
+
             <span>Goal {formatCurrency(target, fund.currency)}</span>
           </div>
         </div>
