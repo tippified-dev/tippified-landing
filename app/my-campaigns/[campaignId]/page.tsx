@@ -93,6 +93,8 @@ interface CampaignDetails {
   id: number;
   name: string;
   slug: string;
+  view_count: number;
+  unique_view_count: number;
   about: string;
 
   category: {
@@ -847,6 +849,8 @@ export default function CampaignDetailsPage() {
         <CampaignActivity
           campaignId={campaign.id}
           campaignSlug={campaign.slug}
+          viewCount={campaign.view_count}
+          uniqueViewCount={campaign.unique_view_count}
         />
 
         <CampaignComments
