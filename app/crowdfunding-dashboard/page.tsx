@@ -96,6 +96,7 @@ interface DashboardCampaign {
   status: string;
   view_count: number;
   contributor_count: number;
+  total_raised: string | number;
 }
 
 interface MyCampaignsResponse {
@@ -108,6 +109,7 @@ interface CampaignDashboardStats {
   activeCampaigns: number;
   totalContributors: number;
   campaignViews: number;
+  totalFundsRaised: number;
 }
 
 interface NavItem {
@@ -422,6 +424,7 @@ export default function CrowdfundingDashboard() {
     activeCampaigns: 0,
     totalContributors: 0,
     campaignViews: 0,
+    totalFundsRaised: 0,
   });
 
   const [campaignStatsLoading, setCampaignStatsLoading] = useState(false);
@@ -796,10 +799,16 @@ export default function CrowdfundingDashboard() {
         0,
       );
 
+      const totalFundsRaised = activeCampaigns.reduce(
+        (total, campaign) => total + (Number(campaign.total_raised) || 0),
+        0,
+      );
+
       setCampaignStats({
         activeCampaigns: activeCampaigns.length,
         totalContributors,
         campaignViews,
+        totalFundsRaised,
       });
     } catch (error) {
       setCampaignStatsError(
@@ -1490,7 +1499,14 @@ export default function CrowdfundingDashboard() {
           <section className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard
               title="Total funds raised"
-              value="0.00"
+              value={
+                campaignStatsLoading
+                  ? "..."
+                  : `₦${campaignStats.totalFundsRaised.toLocaleString("en-NG", {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}`
+              }
               description="Your fundraising total"
               icon={FiDollarSign}
               iconStyle="bg-purple-50 text-[#7C3AED]"
@@ -1538,25 +1554,27 @@ export default function CrowdfundingDashboard() {
           {/* MAIN GRID */}
           <section className="mt-8 grid gap-6 xl:grid-cols-[1.55fr_0.85fr]">
             {/* FUNDRAISING PERFORMANCE */}
-            <div className="rounded-3xl border border-zinc-100 bg-white p-6 md:p-8">
-              <div className="flex items-center justify-between gap-4">
-                <div>
-                  <h3
-                    className={`${fredoka.className} text-[18px] font-bold leading-7 text-[#190D2E]`}
-                  >
-                    Fundraising overview
-                  </h3>
+            <div className="rounded-3xl border border-zinc-100 bg-white p-6 md:p-8"></div>
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <h3
+                  className={`${fredoka.className} text-[18px] font-bold leading-7 text-[#190D2E]`}
+                >
+                  Fundraising overview
+                </h3>
 
-                  <p className="mt-1.5 text-sm leading-6 text-zinc-400">
-                    Track the progress of your fundraising activities.
-                  </p>
-                </div>
-
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-purple-50 text-[#7C3AED]">
-                  <FiTrendingUp size={20} />
-                </div>
+                <p className="mt-1.5 text-sm leading-6 text-zinc-400">
+                  Track the progress of your fundraising activities.
+                </p>
               </div>
 
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-purple-50 text-[#7C3AED]">
+                <FiTrendingUp size={20} />
+              </div>
+            </div>
+
+            {campaignStats.activeCampaigns === 0 ? (
+              // EMPTY STATE — NO ACTIVE CAMPAIGNS
               <div className="mt-8 flex min-h-60 flex-col items-center justify-center rounded-2xl border border-dashed border-purple-100 bg-[#FCFAFF] px-6 py-10 text-center">
                 <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-white text-[#8B5CF6] shadow-[0_8px_25px_-12px_rgba(109,40,217,0.25)]">
                   <FiActivity size={26} />
@@ -1569,8 +1587,8 @@ export default function CrowdfundingDashboard() {
                 </h4>
 
                 <p className="mt-2.5 max-w-sm text-sm leading-6 text-zinc-400">
-                  Once you launch your first campaign, your fundraising
-                  performance, contributions and growth will appear here.
+                  Launch your first campaign to unlock your fundraising
+                  performance, contributions and growth insights.
                 </p>
 
                 <button
@@ -1589,7 +1607,113 @@ export default function CrowdfundingDashboard() {
                   <FiArrowRight size={16} />
                 </button>
               </div>
-            </div>
+            ) : (
+              // PREMIUM STATE — ACTIVE CAMPAIGNS
+              <div className="mt-8 overflow-hidden rounded-2xl border border-purple-100 bg-white shadow-[0_12px_40px_-24px_rgba(88,28,135,0.25)]">
+                <div className="relative overflow-hidden bg-linear-to-br from-[#190D2E] via-[#351365] to-[#6D28D9] px-6 py-7 text-white sm:px-8">
+                  <div className="absolute -right-12 -top-16 h-48 w-48 rounded-full bg-purple-400/20 blur-3xl" />
+                  <div className="absolute -bottom-20 left-1/3 h-40 w-40 rounded-full bg-fuchsia-400/10 blur-3xl" />
+
+                  <div className="relative flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-purple-200">
+                        <FiActivity size={14} />
+                        Fundraising overview
+                      </div>
+
+                      <h4
+                        className={`${fredoka.className} mt-3 text-2xl font-bold`}
+                      >
+                        Your impact is growing
+                      </h4>
+
+                      <p className="mt-2 max-w-md text-sm leading-6 text-purple-100/75">
+                        Track the performance of your active campaigns and see
+                        how your supporters are contributing to your cause.
+                      </p>
+                    </div>
+
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/10">
+                      <FiTrendingUp size={23} />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-3 sm:p-7">
+                  <div className="rounded-xl border border-purple-100 bg-[#FCFAFF] p-5">
+                    <p className="text-xs font-medium text-zinc-500">
+                      Active campaigns
+                    </p>
+                    <p className="mt-3 text-3xl font-bold tracking-tight text-[#190D2E]">
+                      {campaignStatsLoading
+                        ? "..."
+                        : campaignStats.activeCampaigns.toLocaleString("en-NG")}
+                    </p>
+                    <p className="mt-2 text-xs text-zinc-400">
+                      Currently running
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-purple-100 bg-[#FCFAFF] p-5">
+                    <p className="text-xs font-medium text-zinc-500">
+                      Total contributors
+                    </p>
+                    <p className="mt-3 text-3xl font-bold tracking-tight text-[#190D2E]">
+                      {campaignStatsLoading
+                        ? "..."
+                        : campaignStats.totalContributors.toLocaleString(
+                            "en-NG",
+                          )}
+                    </p>
+                    <p className="mt-2 text-xs text-zinc-400">
+                      Across active campaigns
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-purple-100 bg-[#FCFAFF] p-5">
+                    <p className="text-xs font-medium text-zinc-500">
+                      Campaign views
+                    </p>
+                    <p className="mt-3 text-3xl font-bold tracking-tight text-[#190D2E]">
+                      {campaignStatsLoading
+                        ? "..."
+                        : campaignStats.campaignViews.toLocaleString("en-NG")}
+                    </p>
+                    <p className="mt-2 text-xs text-zinc-400">
+                      Across active campaigns
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mx-5 mb-5 rounded-xl border border-purple-100 bg-linear-to-r from-[#FCFAFF] to-[#F5EEFF] p-5 sm:mx-7 sm:mb-7">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <p className="text-sm font-semibold text-zinc-600">
+                        Total funds raised
+                      </p>
+                      <p className="mt-2 text-3xl font-bold tracking-tight text-[#6D28D9]">
+                        {campaignStatsLoading
+                          ? "..."
+                          : `₦${campaignStats.totalFundsRaised.toLocaleString(
+                              "en-NG",
+                              {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2,
+                              },
+                            )}`}
+                      </p>
+                      <p className="mt-1 text-xs text-zinc-400">
+                        Combined funds raised by active campaigns
+                      </p>
+                    </div>
+
+                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white text-[#8B5CF6] shadow-sm">
+                      <FiTrendingUp size={20} />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* ACCOUNT OVERVIEW */}
             <div className="rounded-3xl border border-zinc-100 bg-white p-6 md:p-8">
