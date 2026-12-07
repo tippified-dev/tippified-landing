@@ -23,6 +23,7 @@ import {
   FiShield,
   FiTarget,
   FiTrendingUp,
+  FiUser,
   FiUsers,
   FiX,
 } from "react-icons/fi";
@@ -63,6 +64,22 @@ interface OrganizationBankAccountResponse {
   error?: string;
   banks?: PaystackBank[];
   bank_account?: SavedOrganizationBankAccount | null;
+}
+
+interface RecentContribution {
+  id: number;
+  campaign_name: string;
+  contributor_name: string;
+  is_anonymous: boolean;
+  amount: string;
+  currency: "NGN" | "USD" | "GHS" | "KES";
+  contributed_at: string;
+}
+
+interface RecentContributionsResponse {
+  success: boolean;
+  count: number;
+  results: RecentContribution[];
 }
 
 interface CrowdfundingSubscription {
@@ -168,6 +185,57 @@ function getInitials(name: string) {
     .slice(0, 2)
     .map((part) => part[0].toUpperCase())
     .join("");
+}
+
+function formatContributionDate(value: string): string {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "Recently";
+  }
+
+  const seconds = Math.round((date.getTime() - Date.now()) / 1000);
+  const formatter = new Intl.RelativeTimeFormat("en", {
+    numeric: "auto",
+  });
+
+  if (Math.abs(seconds) < 60) {
+    return formatter.format(seconds, "second");
+  }
+
+  const minutes = Math.round(seconds / 60);
+
+  if (Math.abs(minutes) < 60) {
+    return formatter.format(minutes, "minute");
+  }
+
+  const hours = Math.round(minutes / 60);
+
+  if (Math.abs(hours) < 24) {
+    return formatter.format(hours, "hour");
+  }
+
+  const days = Math.round(hours / 24);
+
+  return formatter.format(days, "day");
+}
+
+function formatContributionAmount(
+  amount: string,
+  currency: RecentContribution["currency"],
+): string {
+  const numericAmount = Number(amount);
+
+  if (!Number.isFinite(numericAmount)) {
+    return `${currency} ${amount}`;
+  }
+
+  return new Intl.NumberFormat("en-NG", {
+    style: "currency",
+    currency,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  }).format(numericAmount);
 }
 
 function formatDate(date?: string) {
@@ -460,6 +528,15 @@ export default function CrowdfundingDashboard() {
   const [organizationKYCError, setOrganizationKYCError] = useState("");
   const [organizationKYCRejectionReason, setOrganizationKYCRejectionReason] =
     useState("");
+
+  const [recentContributions, setRecentContributions] = useState<
+    RecentContribution[]
+  >([]);
+
+  const [recentContributionsLoading, setRecentContributionsLoading] =
+    useState(false);
+
+  const [recentContributionsError, setRecentContributionsError] = useState("");
 
   const fetchAccount = useCallback(async () => {
     setLoading(true);
@@ -826,6 +903,47 @@ export default function CrowdfundingDashboard() {
       void fetchCampaignStats();
     }
   }, [account?.account_type, fetchCampaignStats]);
+
+  const fetchRecentContributions = useCallback(async () => {
+    setRecentContributionsLoading(true);
+    setRecentContributionsError("");
+
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/crowdfunding/organization/recent-contributions/`,
+        {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+          headers: {
+            Accept: "application/json",
+          },
+        },
+      );
+
+      const data: RecentContributionsResponse = await response.json();
+
+      if (!response.ok || !data.success || !Array.isArray(data.results)) {
+        throw new Error("Unable to retrieve recent contributions.");
+      }
+
+      setRecentContributions(data.results);
+    } catch (error) {
+      setRecentContributionsError(
+        error instanceof Error
+          ? error.message
+          : "Unable to load recent contributions.",
+      );
+    } finally {
+      setRecentContributionsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (account?.account_type === "organisation") {
+      void fetchRecentContributions();
+    }
+  }, [account?.account_type, fetchRecentContributions]);
 
   const handleSaveBankAccount = async (
     event: React.FormEvent<HTMLFormElement>,
@@ -1892,43 +2010,157 @@ export default function CrowdfundingDashboard() {
           </section>
 
           {/* RECENT CONTRIBUTIONS */}
-          <section className="mt-8 rounded-3xl border border-zinc-100 bg-white p-6 md:p-8">
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <h3
-                  className={`${fredoka.className} text-[18px] font-bold leading-7 text-[#190D2E]`}
-                >
-                  Recent contributions
-                </h3>
+          {campaignStats.activeCampaigns > 0 && (
+            <section className="mt-8 overflow-hidden rounded-3xl border border-zinc-100 bg-white p-6 shadow-[0_8px_35px_-28px_rgba(88,28,135,0.25)] md:p-8">
+              {/* HEADER */}
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <h3
+                    className={`${fredoka.className} text-[18px] font-bold leading-7 text-[#190D2E]`}
+                  >
+                    Recent contributions
+                  </h3>
 
-                <p className="mt-1.5 text-sm leading-6 text-zinc-400">
-                  Keep track of the people supporting your campaigns.
-                </p>
+                  <p className="mt-1.5 text-sm leading-6 text-zinc-400">
+                    The latest support across your active campaigns.
+                  </p>
+                </div>
+
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-purple-50 text-[#7C3AED]">
+                  <FiCreditCard size={20} />
+                </div>
               </div>
 
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-purple-50 text-[#7C3AED]">
-                <FiCreditCard size={20} />
-              </div>
-            </div>
+              {/* LOADING STATE */}
+              {recentContributionsLoading && (
+                <div className="mt-7 space-y-4">
+                  {[1, 2, 3].map((item) => (
+                    <div
+                      key={item}
+                      className="flex animate-pulse items-center gap-3 rounded-2xl bg-[#FCFAFF] p-4"
+                    >
+                      <div className="h-11 w-11 shrink-0 rounded-full bg-purple-100" />
 
-            <div className="mt-8 flex min-h-48 flex-col items-center justify-center rounded-2xl bg-[#FCFAFF] px-6 py-9 text-center">
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-[#8B5CF6] shadow-sm">
-                <FiUsers size={22} />
-              </div>
+                      <div className="min-w-0 flex-1 space-y-2">
+                        <div className="h-3 w-28 rounded bg-purple-100" />
+                        <div className="h-2.5 w-40 max-w-full rounded bg-zinc-100" />
+                      </div>
 
-              <h4
-                className={`${fredoka.className} mt-5 text-[15px] font-bold leading-6 text-[#190D2E]`}
-              >
-                No contributions yet
-              </h4>
+                      <div className="h-4 w-20 rounded bg-purple-100" />
+                    </div>
+                  ))}
+                </div>
+              )}
 
-              <p className="mt-2 max-w-sm text-[13px] leading-6 text-zinc-400">
-                When supporters contribute to your campaigns, their activity
-                will appear here.
-              </p>
-            </div>
-          </section>
+              {/* ERROR STATE */}
+              {!recentContributionsLoading && recentContributionsError && (
+                <div className="mt-7 rounded-2xl border border-red-100 bg-red-50 px-5 py-6 text-center">
+                  <p className="text-sm text-red-600">
+                    {recentContributionsError}
+                  </p>
 
+                  <button
+                    type="button"
+                    onClick={() => void fetchRecentContributions()}
+                    className="mt-3 text-sm font-semibold text-[#6D28D9] hover:text-[#4C1D95]"
+                  >
+                    Try again
+                  </button>
+                </div>
+              )}
+
+              {/* EMPTY STATE */}
+              {!recentContributionsLoading &&
+                !recentContributionsError &&
+                recentContributions.length === 0 && (
+                  <div className="mt-7 flex min-h-40 flex-col items-center justify-center rounded-2xl bg-[#FCFAFF] px-6 py-8 text-center">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white text-[#8B5CF6] shadow-sm">
+                      <FiUsers size={21} />
+                    </div>
+
+                    <h4
+                      className={`${fredoka.className} mt-4 text-[15px] font-bold text-[#190D2E]`}
+                    >
+                      Your first contribution is on its way
+                    </h4>
+
+                    <p className="mt-1.5 max-w-sm text-[13px] leading-6 text-zinc-400">
+                      When supporters contribute to your active campaigns, their
+                      activity will appear here.
+                    </p>
+                  </div>
+                )}
+
+              {/* CONTRIBUTION LIST */}
+              {!recentContributionsLoading &&
+                !recentContributionsError &&
+                recentContributions.length > 0 && (
+                  <div className="mt-7 divide-y divide-zinc-100">
+                    {recentContributions.map((contribution) => (
+                      <div
+                        key={contribution.id}
+                        className="flex items-center gap-3 py-4 first:pt-0 last:pb-0"
+                      >
+                        {/* AVATAR */}
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-purple-50 text-[#7C3AED]">
+                          <FiUser size={19} />
+                        </div>
+
+                        {/* CONTRIBUTOR DETAILS */}
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-semibold text-[#190D2E]">
+                            {contribution.is_anonymous
+                              ? "Anonymous supporter"
+                              : contribution.contributor_name}
+                          </p>
+
+                          <p className="mt-1 truncate text-xs text-zinc-500">
+                            {contribution.campaign_name}
+                          </p>
+
+                          <p className="mt-1 text-[11px] text-zinc-400">
+                            {formatContributionDate(
+                              contribution.contributed_at,
+                            )}
+                          </p>
+                        </div>
+
+                        {/* CONTRIBUTION AMOUNT */}
+                        <div className="shrink-0 text-right">
+                          <p className="text-sm font-bold tabular-nums text-emerald-600">
+                            +
+                            {formatContributionAmount(
+                              contribution.amount,
+                              contribution.currency,
+                            )}
+                          </p>
+
+                          <p className="mt-1 text-[10px] font-medium text-zinc-400">
+                            Successful
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+              {/* FOOTER */}
+              {!recentContributionsLoading &&
+                !recentContributionsError &&
+                recentContributions.length > 0 && (
+                  <div className="mt-6 flex items-center justify-between border-t border-zinc-100 pt-4">
+                    <p className="text-xs text-zinc-400">
+                      Showing latest {recentContributions.length} contributions
+                    </p>
+
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#7C3AED]">
+                      Live activity
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                    </span>
+                  </div>
+                )}
+            </section>
+          )}
           {/* FOOTER */}
           <footer className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-zinc-100 py-8 text-center sm:flex-row sm:text-left">
             <p className="text-xs leading-5 text-zinc-400">
