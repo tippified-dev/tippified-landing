@@ -1680,7 +1680,7 @@ export default function CrowdfundingDashboard() {
                         : campaignStats.campaignViews.toLocaleString("en-NG")}
                     </p>
                     <p className="mt-2 text-xs text-zinc-400">
-                      Across active campaigns
+                      Throughout active campaigns
                     </p>
                   </div>
                 </div>
