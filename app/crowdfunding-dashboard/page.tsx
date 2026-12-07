@@ -91,6 +91,25 @@ interface CrowdfundingSubscriptionResponse {
   features: Record<string, boolean>;
 }
 
+interface DashboardCampaign {
+  id: number;
+  status: string;
+  view_count: number;
+  contributor_count: number;
+}
+
+interface MyCampaignsResponse {
+  success: boolean;
+  count: number;
+  results: DashboardCampaign[];
+}
+
+interface CampaignDashboardStats {
+  activeCampaigns: number;
+  totalContributors: number;
+  campaignViews: number;
+}
+
 interface NavItem {
   label: string;
   icon: React.ElementType;
@@ -399,6 +418,14 @@ export default function CrowdfundingDashboard() {
   const [bankAccountFetching, setBankAccountFetching] = useState(false);
 
   const [subscriptionLoading, setSubscriptionLoading] = useState(false);
+  const [campaignStats, setCampaignStats] = useState<CampaignDashboardStats>({
+    activeCampaigns: 0,
+    totalContributors: 0,
+    campaignViews: 0,
+  });
+
+  const [campaignStatsLoading, setCampaignStatsLoading] = useState(false);
+  const [campaignStatsError, setCampaignStatsError] = useState("");
 
   const [subscriptionError, setSubscriptionError] = useState("");
   const [bankAccountModalOpen, setBankAccountModalOpen] = useState(false);
@@ -731,6 +758,65 @@ export default function CrowdfundingDashboard() {
       void fetchBanks();
     }
   }, [account?.account_type, fetchBanks]);
+
+  const fetchCampaignStats = useCallback(async () => {
+    setCampaignStatsLoading(true);
+    setCampaignStatsError("");
+
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/crowdfunding/my-campaigns/`,
+        {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+          headers: {
+            Accept: "application/json",
+          },
+        },
+      );
+
+      const data: MyCampaignsResponse = await response.json();
+
+      if (!response.ok || !data.success || !Array.isArray(data.results)) {
+        throw new Error("Unable to retrieve your campaign statistics.");
+      }
+
+      const activeCampaigns = data.results.filter(
+        (campaign) => campaign.status === "active",
+      );
+
+      const totalContributors = activeCampaigns.reduce(
+        (total, campaign) => total + (Number(campaign.contributor_count) || 0),
+        0,
+      );
+
+      const campaignViews = activeCampaigns.reduce(
+        (total, campaign) => total + (Number(campaign.view_count) || 0),
+        0,
+      );
+
+      setCampaignStats({
+        activeCampaigns: activeCampaigns.length,
+        totalContributors,
+        campaignViews,
+      });
+    } catch (error) {
+      setCampaignStatsError(
+        error instanceof Error
+          ? error.message
+          : "Unable to load campaign statistics.",
+      );
+    } finally {
+      setCampaignStatsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (account?.account_type === "organisation") {
+      void fetchCampaignStats();
+    }
+  }, [account?.account_type, fetchCampaignStats]);
 
   const handleSaveBankAccount = async (
     event: React.FormEvent<HTMLFormElement>,
@@ -1394,11 +1480,17 @@ export default function CrowdfundingDashboard() {
             />
           )}
 
+          {campaignStatsError && (
+            <div className="mb-4 rounded-xl border border-red-100 bg-red-50 px-4 py-3">
+              <p className="text-sm text-red-600">{campaignStatsError}</p>
+            </div>
+          )}
+
           {/* STATISTICS */}
           <section className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard
               title="Total funds raised"
-              value="₦0.00"
+              value="0.00"
               description="Your fundraising total"
               icon={FiDollarSign}
               iconStyle="bg-purple-50 text-[#7C3AED]"
@@ -1406,7 +1498,11 @@ export default function CrowdfundingDashboard() {
 
             <StatCard
               title="Active campaigns"
-              value="0"
+              value={
+                campaignStatsLoading
+                  ? "..."
+                  : String(campaignStats.activeCampaigns)
+              }
               description="Currently running campaigns"
               icon={FiTarget}
               iconStyle="bg-blue-50 text-blue-600"
@@ -1414,7 +1510,13 @@ export default function CrowdfundingDashboard() {
 
             <StatCard
               title="Total contributors"
-              value="0"
+              value={
+                campaignStatsLoading
+                  ? "..."
+                  : String(
+                      campaignStats.totalContributors.toLocaleString("en-NG"),
+                    )
+              }
               description="People supporting your causes"
               icon={FiUsers}
               iconStyle="bg-emerald-50 text-emerald-600"
@@ -1422,7 +1524,11 @@ export default function CrowdfundingDashboard() {
 
             <StatCard
               title="Campaign views"
-              value="0"
+              value={
+                campaignStatsLoading
+                  ? "..."
+                  : String(campaignStats.campaignViews.toLocaleString("en-NG"))
+              }
               description="Total campaign page visits"
               icon={FiEye}
               iconStyle="bg-orange-50 text-orange-600"
