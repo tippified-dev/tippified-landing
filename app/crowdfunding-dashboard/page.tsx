@@ -482,9 +482,6 @@ export default function CrowdfundingDashboard() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
-  const [activeSection, setActiveSection] = useState<
-    "Overview" | "Verification" | "My campaigns" | "Account settings"
-  >("Overview");
 
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [subscription, setSubscription] =
@@ -776,15 +773,30 @@ export default function CrowdfundingDashboard() {
   };
 
   const handleNavigation = (label: string) => {
-    if (
-      label === "Overview" ||
-      label === "Verification" ||
-      label === "My campaigns" ||
-      label === "Account settings"
-    ) {
-      setActiveSection(label);
-      setSidebarOpen(false);
+    setSidebarOpen(false);
+
+    if (label === "Verification") {
+      if (account?.account_type === "organisation") {
+        router.push("/crowdfunding-organization-kyc");
+      } else {
+        router.push("/crowdfunding-individual-kyc");
+      }
+
+      return;
     }
+
+    if (label === "Overview") {
+      return;
+    }
+
+    if (label === "My campaigns") {
+      router.push("/my-campaigns");
+
+      return;
+    }
+
+    // Other dashboard sections will be connected
+    // as their respective features are implemented.
   };
 
   const fetchBanks = useCallback(async () => {
@@ -1241,7 +1253,7 @@ export default function CrowdfundingDashboard() {
               <h1
                 className={`${fredoka.className} mt-0.5 text-[19px] font-bold leading-6 text-[#190D2E]`}
               >
-                {activeSection}
+                Overview
               </h1>
             </div>
           </div>
@@ -1316,977 +1328,860 @@ export default function CrowdfundingDashboard() {
 
         {/* DASHBOARD CONTENT */}
         <div className="mx-auto max-w-360 px-5 py-9 md:px-9 md:py-11">
-          {activeSection === "Overview" && (
-            <>
-              {/* WELCOME */}
-              <section className="mb-10">
-                <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
-                  <div>
-                    <div className="mb-4 inline-flex items-center gap-2.5 rounded-full border border-purple-100 bg-purple-50 px-3.5 py-2">
-                      <span className="h-2 w-2 rounded-full bg-[#7C3AED]" />
-
-                      <span className="text-[11px] font-bold uppercase tracking-[1.5px] text-[#6D28D9]">
-                        Your crowdfunding workspace
-                      </span>
-                    </div>
-
-                    <h2
-                      className={`${fredoka.className} text-[34px] font-bold leading-[1.1] tracking-tight text-[#190D2E] md:text-[42px]`}
-                    >
-                      Welcome back,{" "}
-                      <span className="text-transparent bg-clip-text bg-linear-to-r from-[#7C3AED] to-[#A78BFA]">
-                        {account.account_type === "organisation"
-                          ? account.organisation_name?.split(" ")[0] || "there"
-                          : account.first_name || "there"}
-                      </span>
-                    </h2>
-
-                    <p className="mt-3 max-w-xl text-[15px] leading-7 text-zinc-500 md:text-base">
-                      This is your space to bring meaningful causes to life,
-                      connect with supporters and make every contribution count.
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (account.account_type === "organisation") {
-                        handleStartCampaign();
-                      } else {
-                        alert("Individual campaign creation is coming next.");
-                      }
-                    }}
-                    disabled={checkingOrganizationKYC}
-                    className="group flex h-14 shrink-0 items-center justify-center gap-3 rounded-xl bg-linear-to-r from-[#6D28D9] to-[#5B21B6] px-7 text-[15px] font-bold text-white shadow-[0_12px_25px_-12px_rgba(109,40,217,0.65)] transition hover:-translate-y-0.5 hover:shadow-[0_16px_30px_-12px_rgba(109,40,217,0.8)]"
-                  >
-                    <FiPlus size={19} />
-                    {checkingOrganizationKYC
-                      ? "Checking verification..."
-                      : "Create a campaign"}
-                    <FiArrowRight
-                      size={16}
-                      className="transition-transform group-hover:translate-x-1"
-                    />
-                  </button>
-                </div>
-              </section>
-
-              {/* INDIVIDUAL KYC NOTICE */}
-              {account.account_type === "individual" && (
-                <section className="mb-8 flex flex-col gap-5 rounded-2xl border border-purple-100 bg-purple-50/70 p-6 md:flex-row md:items-center md:justify-between">
-                  <div className="flex items-start gap-4">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-[#6D28D9]">
-                      <FiShield size={20} />
-                    </div>
-
-                    <div>
-                      <h3
-                        className={`${fredoka.className} text-[15px] font-bold leading-6 text-[#190D2E]`}
-                      >
-                        Complete your personal verification
-                      </h3>
-
-                      <p className="mt-1.5 text-sm leading-6 text-zinc-500">
-                        Complete your KYC information to establish your identity
-                        and build trust with your supporters.
-                      </p>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => router.push("/crowdfunding-individual-kyc")}
-                    className="flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#6D28D9] px-6 text-sm font-bold text-white transition hover:bg-[#5B21B6]"
-                  >
-                    Complete KYC
-                    <FiArrowRight size={16} />
-                  </button>
-                </section>
-              )}
-              {bankAccountModalOpen && (
-                <div
-                  className="fixed inset-0 z-100 flex items-center justify-center bg-[#190D2E]/45 px-5 py-8 backdrop-blur-sm"
-                  onClick={() => setBankAccountModalOpen(false)}
-                >
-                  <div
-                    role="dialog"
-                    aria-modal="true"
-                    aria-labelledby="bank-account-title"
-                    className="w-full max-w-lg overflow-hidden rounded-[28px] bg-white shadow-2xl"
-                    onClick={(event) => event.stopPropagation()}
-                  >
-                    <div className="flex items-center justify-between border-b border-zinc-100 px-7 py-6">
-                      <div>
-                        <h3
-                          id="bank-account-title"
-                          className={`${fredoka.className} text-xl font-bold text-[#190D2E]`}
-                        >
-                          Organisation bank account
-                        </h3>
-
-                        <p className="mt-1 text-sm text-zinc-400">
-                          Add the bank account your organisation receives
-                          payouts into.
-                        </p>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => setBankAccountModalOpen(false)}
-                        className="flex h-10 w-10 items-center justify-center rounded-xl text-zinc-400 hover:bg-zinc-100"
-                        aria-label="Close"
-                      >
-                        <FiX size={20} />
-                      </button>
-                    </div>
-
-                    <form
-                      onSubmit={handleSaveBankAccount}
-                      className="space-y-5 p-7"
-                    >
-                      <div>
-                        <label className="mb-2 block text-sm font-semibold text-zinc-700">
-                          Bank
-                        </label>
-
-                        <select
-                          value={selectedBank}
-                          onChange={(event) =>
-                            setSelectedBank(event.target.value)
-                          }
-                          disabled={banksLoading || bankAccountLoading}
-                          className="h-14 w-full rounded-xl border border-zinc-200 bg-white px-4 text-sm outline-none transition focus:border-purple-500 focus:ring-4 focus:ring-purple-100 disabled:bg-zinc-50"
-                        >
-                          <option value="">
-                            {banksLoading
-                              ? "Loading banks..."
-                              : "Select your bank"}
-                          </option>
-
-                          {banks.map((bank) => (
-                            <option key={bank.code} value={String(bank.code)}>
-                              {bank.name}
-                            </option>
-                          ))}
-                        </select>
-
-                        {!banksLoading && banks.length === 0 && (
-                          <button
-                            type="button"
-                            onClick={fetchBanks}
-                            className="mt-2 text-xs font-semibold text-[#6D28D9]"
-                          >
-                            Retry loading banks
-                          </button>
-                        )}
-                      </div>
-
-                      <div>
-                        <label className="mb-2 block text-sm font-semibold text-zinc-700">
-                          Account number
-                        </label>
-
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          autoComplete="off"
-                          maxLength={10}
-                          value={bankAccountNumber}
-                          onChange={(event) =>
-                            setBankAccountNumber(
-                              event.target.value
-                                .replace(/\D/g, "")
-                                .slice(0, 10),
-                            )
-                          }
-                          placeholder="Enter your 10-digit account number"
-                          disabled={bankAccountLoading}
-                          className="h-14 w-full rounded-xl border border-zinc-200 px-4 text-base outline-none transition focus:border-purple-500 focus:ring-4 focus:ring-purple-100"
-                        />
-                      </div>
-
-                      <div className="rounded-xl border border-purple-100 bg-purple-50 p-4">
-                        <div className="flex items-start gap-3">
-                          <FiShield
-                            className="mt-0.5 shrink-0 text-[#6D28D9]"
-                            size={18}
-                          />
-
-                          <p className="text-xs leading-6 text-zinc-600">
-                            Your account details will be resolved through
-                            Paystack. The account holder&apos;s name must match
-                            your registered organisation name.
-                          </p>
-                        </div>
-                      </div>
-
-                      {bankAccountError && (
-                        <div className="rounded-xl border border-red-100 bg-red-50 px-4 py-3">
-                          <p className="text-sm leading-6 text-red-600">
-                            {bankAccountError}
-                          </p>
-                        </div>
-                      )}
-
-                      {bankAccountSuccess && (
-                        <div className="rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3">
-                          <p className="text-sm leading-6 text-emerald-700">
-                            {bankAccountSuccess}
-                          </p>
-                        </div>
-                      )}
-
-                      <button
-                        type="submit"
-                        disabled={
-                          bankAccountLoading ||
-                          banksLoading ||
-                          banks.length === 0 ||
-                          !selectedBank ||
-                          bankAccountNumber.length !== 10
-                        }
-                        className="flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-[#6D28D9] text-sm font-bold text-white transition hover:bg-[#5B21B6] disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        {bankAccountLoading ? (
-                          <>
-                            <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-                            Verifying account...
-                          </>
-                        ) : (
-                          <>
-                            <FiCheckCircle size={17} />
-                            Verify and save bank account
-                          </>
-                        )}
-                      </button>
-                    </form>
-                  </div>
-                </div>
-              )}
-
-              {/* ORGANISATION KYC NOTICE */}
-              {account.account_type === "organisation" && (
-                <section className="mb-8 flex flex-col gap-5 rounded-2xl border border-purple-100 bg-purple-50/70 p-6 md:flex-row md:items-center md:justify-between">
-                  <div className="flex items-start gap-4">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-[#6D28D9]">
-                      <FiShield size={20} />
-                    </div>
-
-                    <div>
-                      <h3
-                        className={`${fredoka.className} text-[15px] font-bold leading-6 text-[#190D2E]`}
-                      >
-                        Complete your organisation verification
-                      </h3>
-
-                      <p className="mt-1.5 text-sm leading-6 text-zinc-500">
-                        Upload your organisation&apos;s CAC certificate to
-                        verify your crowdfunding account and establish trust
-                        with your supporters.
-                      </p>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      router.push("/crowdfunding-organization-kyc")
-                    }
-                    className="flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#6D28D9] px-6 text-sm font-bold text-white transition hover:bg-[#5B21B6]"
-                  >
-                    Complete Organisation KYC
-                    <FiArrowRight size={16} />
-                  </button>
-                </section>
-              )}
-
-              {/* ORGANISATION SUBSCRIPTION */}
-              {account.account_type === "organisation" && (
-                <SubscriptionCard
-                  data={subscription}
-                  loading={subscriptionLoading}
-                  error={subscriptionError}
-                />
-              )}
-
-              {campaignStatsError && (
-                <div className="mb-4 rounded-xl border border-red-100 bg-red-50 px-4 py-3">
-                  <p className="text-sm text-red-600">{campaignStatsError}</p>
-                </div>
-              )}
-
-              {/* STATISTICS */}
-              <section className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-                <StatCard
-                  title="Total funds raised"
-                  value={
-                    campaignStatsLoading
-                      ? "..."
-                      : `₦${campaignStats.totalFundsRaised.toLocaleString(
-                          "en-NG",
-                          {
-                            minimumFractionDigits: 2,
-                            maximumFractionDigits: 2,
-                          },
-                        )}`
-                  }
-                  description="Your fundraising total"
-                  icon={FiDollarSign}
-                  iconStyle="bg-purple-50 text-[#7C3AED]"
-                />
-
-                <StatCard
-                  title="Active campaigns"
-                  value={
-                    campaignStatsLoading
-                      ? "..."
-                      : String(campaignStats.activeCampaigns)
-                  }
-                  description="Currently running campaigns"
-                  icon={FiTarget}
-                  iconStyle="bg-blue-50 text-blue-600"
-                />
-
-                <StatCard
-                  title="Total contributors"
-                  value={
-                    campaignStatsLoading
-                      ? "..."
-                      : String(
-                          campaignStats.totalContributors.toLocaleString(
-                            "en-NG",
-                          ),
-                        )
-                  }
-                  description="People supporting your causes"
-                  icon={FiUsers}
-                  iconStyle="bg-emerald-50 text-emerald-600"
-                />
-
-                <StatCard
-                  title="Campaign views"
-                  value={
-                    campaignStatsLoading
-                      ? "..."
-                      : String(
-                          campaignStats.campaignViews.toLocaleString("en-NG"),
-                        )
-                  }
-                  description="Total campaign page visits"
-                  icon={FiEye}
-                  iconStyle="bg-orange-50 text-orange-600"
-                />
-              </section>
-
-              {/* MAIN GRID */}
-              <section className="mt-8 grid gap-6 xl:grid-cols-[1.55fr_0.85fr]">
-                {/* FUNDRAISING PERFORMANCE */}
-                <div className="rounded-3xl border border-zinc-100 bg-white p-6 md:p-8"></div>
-                <div className="flex items-center justify-between gap-4">
-                  <div>
-                    <h3
-                      className={`${fredoka.className} text-[18px] font-bold leading-7 text-[#190D2E]`}
-                    >
-                      Fundraising overview
-                    </h3>
-
-                    <p className="mt-1.5 text-sm leading-6 text-zinc-400">
-                      Track the progress of your fundraising activities.
-                    </p>
-                  </div>
-
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-purple-50 text-[#7C3AED]">
-                    <FiTrendingUp size={20} />
-                  </div>
-                </div>
-
-                {campaignStats.activeCampaigns === 0 ? (
-                  // EMPTY STATE — NO ACTIVE CAMPAIGNS
-                  <div className="mt-8 flex min-h-60 flex-col items-center justify-center rounded-2xl border border-dashed border-purple-100 bg-[#FCFAFF] px-6 py-10 text-center">
-                    <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-white text-[#8B5CF6] shadow-[0_8px_25px_-12px_rgba(109,40,217,0.25)]">
-                      <FiActivity size={26} />
-                    </div>
-
-                    <h4
-                      className={`${fredoka.className} mt-6 text-base font-bold leading-6 text-[#190D2E]`}
-                    >
-                      Your fundraising story starts here
-                    </h4>
-
-                    <p className="mt-2.5 max-w-sm text-sm leading-6 text-zinc-400">
-                      Launch your first campaign to unlock your fundraising
-                      performance, contributions and growth insights.
-                    </p>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (account.account_type === "organisation") {
-                          handleStartCampaign();
-                        } else {
-                          alert("Individual campaign creation is coming next.");
-                        }
-                      }}
-                      disabled={checkingOrganizationKYC}
-                      className="mt-6 inline-flex items-center gap-2 text-sm font-bold text-[#6D28D9] hover:text-[#4C1D95]"
-                    >
-                      Start your first campaign
-                      <FiArrowRight size={16} />
-                    </button>
-                  </div>
-                ) : (
-                  // PREMIUM STATE — ACTIVE CAMPAIGNS
-                  <div className="mt-8 overflow-hidden rounded-2xl border border-purple-100 bg-white shadow-[0_12px_40px_-24px_rgba(88,28,135,0.25)]">
-                    <div className="relative overflow-hidden bg-linear-to-br from-[#190D2E] via-[#351365] to-[#6D28D9] px-6 py-7 text-white sm:px-8">
-                      <div className="absolute -right-12 -top-16 h-48 w-48 rounded-full bg-purple-400/20 blur-3xl" />
-                      <div className="absolute -bottom-20 left-1/3 h-40 w-40 rounded-full bg-fuchsia-400/10 blur-3xl" />
-
-                      <div className="relative flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                        <div>
-                          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-purple-200">
-                            <FiActivity size={14} />
-                            Fundraising overview
-                          </div>
-
-                          <h4
-                            className={`${fredoka.className} mt-3 text-2xl font-bold`}
-                          >
-                            Your impact is growing
-                          </h4>
-
-                          <p className="mt-2 max-w-md text-sm leading-6 text-purple-100/75">
-                            Track the performance of your active campaigns and
-                            see how your supporters are contributing to your
-                            cause.
-                          </p>
-                        </div>
-
-                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/10">
-                          <FiTrendingUp size={23} />
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-3 sm:p-7">
-                      <div className="rounded-xl border border-purple-100 bg-[#FCFAFF] p-5">
-                        <p className="text-xs font-medium text-zinc-500">
-                          Active campaigns
-                        </p>
-                        <p className="mt-3 text-3xl font-bold tracking-tight text-[#190D2E]">
-                          {campaignStatsLoading
-                            ? "..."
-                            : campaignStats.activeCampaigns.toLocaleString(
-                                "en-NG",
-                              )}
-                        </p>
-                        <p className="mt-2 text-xs text-zinc-400">
-                          Currently running
-                        </p>
-                      </div>
-
-                      <div className="rounded-xl border border-purple-100 bg-[#FCFAFF] p-5">
-                        <p className="text-xs font-medium text-zinc-500">
-                          Total contributors
-                        </p>
-                        <p className="mt-3 text-3xl font-bold tracking-tight text-[#190D2E]">
-                          {campaignStatsLoading
-                            ? "..."
-                            : campaignStats.totalContributors.toLocaleString(
-                                "en-NG",
-                              )}
-                        </p>
-                        <p className="mt-2 text-xs text-zinc-400">
-                          Across active campaigns
-                        </p>
-                      </div>
-
-                      <div className="rounded-xl border border-purple-100 bg-[#FCFAFF] p-5">
-                        <p className="text-xs font-medium text-zinc-500">
-                          Campaign views
-                        </p>
-                        <p className="mt-3 text-3xl font-bold tracking-tight text-[#190D2E]">
-                          {campaignStatsLoading
-                            ? "..."
-                            : campaignStats.campaignViews.toLocaleString(
-                                "en-NG",
-                              )}
-                        </p>
-                        <p className="mt-2 text-xs text-zinc-400">
-                          Throughout active campaigns
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="mx-5 mb-5 rounded-xl border border-purple-100 bg-linear-to-r from-[#FCFAFF] to-[#F5EEFF] p-5 sm:mx-7 sm:mb-7">
-                      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                        <div>
-                          <p className="text-sm font-semibold text-zinc-600">
-                            Total funds raised
-                          </p>
-                          <p className="mt-2 text-3xl font-bold tracking-tight text-[#6D28D9]">
-                            {campaignStatsLoading
-                              ? "..."
-                              : `₦${campaignStats.totalFundsRaised.toLocaleString(
-                                  "en-NG",
-                                  {
-                                    minimumFractionDigits: 2,
-                                    maximumFractionDigits: 2,
-                                  },
-                                )}`}
-                          </p>
-                          <p className="mt-1 text-xs text-zinc-400">
-                            Combined funds raised by active campaigns
-                          </p>
-                        </div>
-
-                        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white text-[#8B5CF6] shadow-sm">
-                          <FiTrendingUp size={20} />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* ACCOUNT OVERVIEW */}
-                <div className="rounded-3xl border border-zinc-100 bg-white p-6 md:p-8">
-                  <div className="flex items-center justify-between gap-4">
-                    <div>
-                      <h3
-                        className={`${fredoka.className} text-[18px] font-bold leading-7 text-[#190D2E]`}
-                      >
-                        Account overview
-                      </h3>
-
-                      <p className="mt-1.5 text-sm leading-6 text-zinc-400">
-                        Your crowdfunding account.
-                      </p>
-                    </div>
-
-                    <FiShield className="text-[#8B5CF6]" size={21} />
-                  </div>
-
-                  <div className="mt-8 flex items-center gap-4">
-                    <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-linear-to-br from-[#7C3AED] to-[#A78BFA] text-xl font-bold text-white">
-                      {initials}
-                    </div>
-
-                    <div className="min-w-0">
-                      <h4 className="truncate text-base font-bold leading-6 text-[#190D2E]">
-                        {accountName}
-                      </h4>
-
-                      <p className="mt-1 truncate text-[13px] leading-5 text-zinc-400">
-                        {account.email}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="mt-8 space-y-5">
-                    <div className="flex items-center justify-between gap-4 border-b border-zinc-50 pb-5">
-                      <span className="text-sm text-zinc-400">
-                        Account type
-                      </span>
-
-                      <span className="rounded-lg bg-purple-50 px-3.5 py-2 text-xs font-bold capitalize text-[#6D28D9]">
-                        {account.account_type}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-4 border-b border-zinc-50 pb-5">
-                      <span className="text-sm text-zinc-400">
-                        Email status
-                      </span>
-
-                      <span className="flex items-center gap-2 text-sm font-bold text-emerald-600">
-                        <FiCheckCircle size={15} />
-                        {account.is_email_verified ? "Verified" : "Unverified"}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-4">
-                      <span className="text-sm text-zinc-400">
-                        Member since
-                      </span>
-
-                      <span className="text-sm font-semibold text-[#190D2E]">
-                        {formatDate(account.created_at)}
-                      </span>
-                    </div>
-                  </div>
-
-                  {account.account_type === "organisation" && (
-                    <div className="border-t border-zinc-100 pt-6">
-                      <div className="flex items-center justify-between gap-3">
-                        <div>
-                          <h4 className="text-sm font-bold text-[#190D2E]">
-                            Organisation bank account
-                          </h4>
-
-                          <p className="mt-1 text-xs text-zinc-400">
-                            Your registered payout bank account.
-                          </p>
-                        </div>
-
-                        {savedBankAccount?.verification_status ===
-                        "verified" ? (
-                          <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-600">
-                            <FiCheckCircle size={13} />
-                            Verified
-                          </span>
-                        ) : (
-                          <span className="shrink-0 rounded-full bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-600">
-                            Not added
-                          </span>
-                        )}
-                      </div>
-
-                      {bankAccountFetching ? (
-                        <div className="mt-5 space-y-3">
-                          <div className="h-4 w-2/3 animate-pulse rounded bg-zinc-100" />
-                          <div className="h-4 w-1/2 animate-pulse rounded bg-zinc-100" />
-                          <div className="h-4 w-3/4 animate-pulse rounded bg-zinc-100" />
-                        </div>
-                      ) : savedBankAccount ? (
-                        <div className="mt-5 space-y-4 rounded-2xl border border-purple-100 bg-[#FAF8FF] p-4">
-                          <div>
-                            <p className="text-xs text-zinc-400">Bank name</p>
-                            <p className="mt-1 text-sm font-semibold text-[#190D2E]">
-                              {savedBankAccount.bank_name}
-                            </p>
-                          </div>
-
-                          <div>
-                            <p className="text-xs text-zinc-400">
-                              Account name
-                            </p>
-                            <p className="mt-1 text-sm font-semibold text-[#190D2E]">
-                              {savedBankAccount.account_name}
-                            </p>
-                          </div>
-
-                          <div>
-                            <p className="text-xs text-zinc-400">
-                              Account number
-                            </p>
-                            <p className="mt-1 text-sm font-semibold tracking-wider text-[#190D2E]">
-                              {savedBankAccount.account_number}
-                            </p>
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setBankAccountError("");
-                              setBankAccountSuccess("");
-                              setBankAccountModalOpen(true);
-                              fetchBanks();
-                            }}
-                            className="pt-1 text-sm font-bold text-[#7C3AED] transition hover:text-[#5B21B6]"
-                          >
-                            Change bank account
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="mt-5 rounded-2xl border border-dashed border-purple-200 bg-purple-50/50 p-5 text-center">
-                          <FiCreditCard
-                            className="mx-auto text-[#8B5CF6]"
-                            size={23}
-                          />
-
-                          <p className="mt-3 text-sm font-semibold text-[#190D2E]">
-                            No bank account added yet
-                          </p>
-
-                          <p className="mt-1 text-xs leading-5 text-zinc-400">
-                            Add your organisation&apos;s bank account to
-                            complete your payout details.
-                          </p>
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setBankAccountError("");
-                              setBankAccountSuccess("");
-                              setBankAccountModalOpen(true);
-                              fetchBanks();
-                            }}
-                            className="mt-4 rounded-xl bg-[#7C3AED] px-5 py-2.5 text-xs font-bold text-white transition hover:bg-[#6D28D9]"
-                          >
-                            Add bank account
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  <div className="mt-8 rounded-xl bg-[#F8F5FF] p-5">
-                    <div className="flex items-center gap-2.5">
-                      <p className="text-sm font-bold leading-6 text-[#190D2E]">
-                        Your cause matters.
-                      </p>
-                    </div>
-
-                    <p className="mt-2.5 text-[13px] leading-6 text-zinc-500">
-                      Every great campaign begins with a purpose. Tell your
-                      story and give people a reason to support it.
-                    </p>
-                  </div>
-                </div>
-              </section>
-
-              {/* RECENT CONTRIBUTIONS */}
-              {campaignStats.activeCampaigns > 0 && (
-                <section className="mt-8 overflow-hidden rounded-3xl border border-zinc-100 bg-white p-6 shadow-[0_8px_35px_-28px_rgba(88,28,135,0.25)] md:p-8">
-                  {/* HEADER */}
-                  <div className="flex items-center justify-between gap-4">
-                    <div>
-                      <h3
-                        className={`${fredoka.className} text-[18px] font-bold leading-7 text-[#190D2E]`}
-                      >
-                        Recent contributions
-                      </h3>
-
-                      <p className="mt-1.5 text-sm leading-6 text-zinc-400">
-                        The latest support across your active campaigns.
-                      </p>
-                    </div>
-
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-purple-50 text-[#7C3AED]">
-                      <FiCreditCard size={20} />
-                    </div>
-                  </div>
-
-                  {/* LOADING STATE */}
-                  {recentContributionsLoading && (
-                    <div className="mt-7 space-y-4">
-                      {[1, 2, 3].map((item) => (
-                        <div
-                          key={item}
-                          className="flex animate-pulse items-center gap-3 rounded-2xl bg-[#FCFAFF] p-4"
-                        >
-                          <div className="h-11 w-11 shrink-0 rounded-full bg-purple-100" />
-
-                          <div className="min-w-0 flex-1 space-y-2">
-                            <div className="h-3 w-28 rounded bg-purple-100" />
-                            <div className="h-2.5 w-40 max-w-full rounded bg-zinc-100" />
-                          </div>
-
-                          <div className="h-4 w-20 rounded bg-purple-100" />
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {/* ERROR STATE */}
-                  {!recentContributionsLoading && recentContributionsError && (
-                    <div className="mt-7 rounded-2xl border border-red-100 bg-red-50 px-5 py-6 text-center">
-                      <p className="text-sm text-red-600">
-                        {recentContributionsError}
-                      </p>
-
-                      <button
-                        type="button"
-                        onClick={() => void fetchRecentContributions()}
-                        className="mt-3 text-sm font-semibold text-[#6D28D9] hover:text-[#4C1D95]"
-                      >
-                        Try again
-                      </button>
-                    </div>
-                  )}
-
-                  {/* EMPTY STATE */}
-                  {!recentContributionsLoading &&
-                    !recentContributionsError &&
-                    recentContributions.length === 0 && (
-                      <div className="mt-7 flex min-h-40 flex-col items-center justify-center rounded-2xl bg-[#FCFAFF] px-6 py-8 text-center">
-                        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white text-[#8B5CF6] shadow-sm">
-                          <FiUsers size={21} />
-                        </div>
-
-                        <h4
-                          className={`${fredoka.className} mt-4 text-[15px] font-bold text-[#190D2E]`}
-                        >
-                          Your first contribution is on its way
-                        </h4>
-
-                        <p className="mt-1.5 max-w-sm text-[13px] leading-6 text-zinc-400">
-                          When supporters contribute to your active campaigns,
-                          their activity will appear here.
-                        </p>
-                      </div>
-                    )}
-
-                  {/* CONTRIBUTION LIST */}
-                  {!recentContributionsLoading &&
-                    !recentContributionsError &&
-                    recentContributions.length > 0 && (
-                      <div className="mt-7 divide-y divide-zinc-100">
-                        {recentContributions.map((contribution) => (
-                          <div
-                            key={contribution.id}
-                            className="flex items-center gap-3 py-4 first:pt-0 last:pb-0"
-                          >
-                            {/* AVATAR */}
-                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-purple-50 text-[#7C3AED]">
-                              <FiUser size={19} />
-                            </div>
-
-                            {/* CONTRIBUTOR DETAILS */}
-                            <div className="min-w-0 flex-1">
-                              <p className="truncate text-sm font-semibold text-[#190D2E]">
-                                {contribution.is_anonymous
-                                  ? "Anonymous supporter"
-                                  : contribution.contributor_name}
-                              </p>
-
-                              <p className="mt-1 truncate text-xs text-zinc-500">
-                                {contribution.campaign_name}
-                              </p>
-
-                              <p className="mt-1 text-[11px] text-zinc-400">
-                                {formatContributionDate(
-                                  contribution.contributed_at,
-                                )}
-                              </p>
-                            </div>
-
-                            {/* CONTRIBUTION AMOUNT */}
-                            <div className="shrink-0 text-right">
-                              <p className="text-sm font-bold tabular-nums text-emerald-600">
-                                +
-                                {formatContributionAmount(
-                                  contribution.amount,
-                                  contribution.currency,
-                                )}
-                              </p>
-
-                              <p className="mt-1 text-[10px] font-medium text-zinc-400">
-                                Successful
-                              </p>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                  {/* FOOTER */}
-                  {!recentContributionsLoading &&
-                    !recentContributionsError &&
-                    recentContributions.length > 0 && (
-                      <div className="mt-6 flex items-center justify-between border-t border-zinc-100 pt-4">
-                        <p className="text-xs text-zinc-400">
-                          Showing latest {recentContributions.length}{" "}
-                          contributions
-                        </p>
-
-                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#7C3AED]">
-                          Live activity
-                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                        </span>
-                      </div>
-                    )}
-                </section>
-              )}
-              {/* FOOTER */}
-              <footer className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-zinc-100 py-8 text-center sm:flex-row sm:text-left">
-                <p className="text-xs leading-5 text-zinc-400">
-                  ©️ {new Date().getFullYear()} Tippified. All rights reserved.
-                </p>
-
-                <div className="flex items-center gap-5 text-xs font-medium text-zinc-400">
-                  <Link href="/" className="transition hover:text-[#6D28D9]">
-                    Visit Tippified
-                  </Link>
-
-                  <span className="flex items-center gap-1.5">
-                    <FiShield size={13} />
-                    Secure crowdfunding
+          {/* WELCOME */}
+          <section className="mb-10">
+            <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
+              <div>
+                <div className="mb-4 inline-flex items-center gap-2.5 rounded-full border border-purple-100 bg-purple-50 px-3.5 py-2">
+                  <span className="h-2 w-2 rounded-full bg-[#7C3AED]" />
+
+                  <span className="text-[11px] font-bold uppercase tracking-[1.5px] text-[#6D28D9]">
+                    Your crowdfunding workspace
                   </span>
                 </div>
-              </footer>
-            </>
-          )}
 
-          {activeSection === "Account settings" && (
-            <section className="space-y-8">
-              <div>
                 <h2
-                  className={`${fredoka.className} text-3xl font-bold text-[#190D2E]`}
+                  className={`${fredoka.className} text-[34px] font-bold leading-[1.1] tracking-tight text-[#190D2E] md:text-[42px]`}
                 >
-                  Account settings
+                  Welcome back,{" "}
+                  <span className="text-transparent bg-clip-text bg-linear-to-r from-[#7C3AED] to-[#A78BFA]">
+                    {account.account_type === "organisation"
+                      ? account.organisation_name?.split(" ")[0] || "there"
+                      : account.first_name || "there"}
+                  </span>
                 </h2>
 
-                <p className="mt-2 text-sm leading-6 text-zinc-500">
-                  Manage your organisation information and public profile.
+                <p className="mt-3 max-w-xl text-[15px] leading-7 text-zinc-500 md:text-base">
+                  This is your space to bring meaningful causes to life, connect
+                  with supporters and make every contribution count.
                 </p>
               </div>
 
-              {account.account_type === "organisation" ? (
-                <div className="rounded-3xl border border-zinc-100 bg-white p-6 md:p-8">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-purple-50 text-[#6D28D9]">
-                      <FiSettings size={20} />
-                    </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (account.account_type === "organisation") {
+                    handleStartCampaign();
+                  } else {
+                    alert("Individual campaign creation is coming next.");
+                  }
+                }}
+                disabled={checkingOrganizationKYC}
+                className="group flex h-14 shrink-0 items-center justify-center gap-3 rounded-xl bg-linear-to-r from-[#6D28D9] to-[#5B21B6] px-7 text-[15px] font-bold text-white shadow-[0_12px_25px_-12px_rgba(109,40,217,0.65)] transition hover:-translate-y-0.5 hover:shadow-[0_16px_30px_-12px_rgba(109,40,217,0.8)]"
+              >
+                <FiPlus size={19} />
+                {checkingOrganizationKYC
+                  ? "Checking verification..."
+                  : "Create a campaign"}
+                <FiArrowRight
+                  size={16}
+                  className="transition-transform group-hover:translate-x-1"
+                />
+              </button>
+            </div>
+          </section>
 
-                    <div>
-                      <h3
-                        className={`${fredoka.className} text-lg font-bold text-[#190D2E]`}
+          {/* INDIVIDUAL KYC NOTICE */}
+          {account.account_type === "individual" && (
+            <section className="mb-8 flex flex-col gap-5 rounded-2xl border border-purple-100 bg-purple-50/70 p-6 md:flex-row md:items-center md:justify-between">
+              <div className="flex items-start gap-4">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-[#6D28D9]">
+                  <FiShield size={20} />
+                </div>
+
+                <div>
+                  <h3
+                    className={`${fredoka.className} text-[15px] font-bold leading-6 text-[#190D2E]`}
+                  >
+                    Complete your personal verification
+                  </h3>
+
+                  <p className="mt-1.5 text-sm leading-6 text-zinc-500">
+                    Complete your KYC information to establish your identity and
+                    build trust with your supporters.
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => router.push("/crowdfunding-individual-kyc")}
+                className="flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#6D28D9] px-6 text-sm font-bold text-white transition hover:bg-[#5B21B6]"
+              >
+                Complete KYC
+                <FiArrowRight size={16} />
+              </button>
+            </section>
+          )}
+          {bankAccountModalOpen && (
+            <div
+              className="fixed inset-0 z-100 flex items-center justify-center bg-[#190D2E]/45 px-5 py-8 backdrop-blur-sm"
+              onClick={() => setBankAccountModalOpen(false)}
+            >
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="bank-account-title"
+                className="w-full max-w-lg overflow-hidden rounded-[28px] bg-white shadow-2xl"
+                onClick={(event) => event.stopPropagation()}
+              >
+                <div className="flex items-center justify-between border-b border-zinc-100 px-7 py-6">
+                  <div>
+                    <h3
+                      id="bank-account-title"
+                      className={`${fredoka.className} text-xl font-bold text-[#190D2E]`}
+                    >
+                      Organisation bank account
+                    </h3>
+
+                    <p className="mt-1 text-sm text-zinc-400">
+                      Add the bank account your organisation receives payouts
+                      into.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setBankAccountModalOpen(false)}
+                    className="flex h-10 w-10 items-center justify-center rounded-xl text-zinc-400 hover:bg-zinc-100"
+                    aria-label="Close"
+                  >
+                    <FiX size={20} />
+                  </button>
+                </div>
+
+                <form
+                  onSubmit={handleSaveBankAccount}
+                  className="space-y-5 p-7"
+                >
+                  <div>
+                    <label className="mb-2 block text-sm font-semibold text-zinc-700">
+                      Bank
+                    </label>
+
+                    <select
+                      value={selectedBank}
+                      onChange={(event) => setSelectedBank(event.target.value)}
+                      disabled={banksLoading || bankAccountLoading}
+                      className="h-14 w-full rounded-xl border border-zinc-200 bg-white px-4 text-sm outline-none transition focus:border-purple-500 focus:ring-4 focus:ring-purple-100 disabled:bg-zinc-50"
+                    >
+                      <option value="">
+                        {banksLoading ? "Loading banks..." : "Select your bank"}
+                      </option>
+
+                      {banks.map((bank) => (
+                        <option key={bank.code} value={String(bank.code)}>
+                          {bank.name}
+                        </option>
+                      ))}
+                    </select>
+
+                    {!banksLoading && banks.length === 0 && (
+                      <button
+                        type="button"
+                        onClick={fetchBanks}
+                        className="mt-2 text-xs font-semibold text-[#6D28D9]"
                       >
-                        Organisation profile
-                      </h3>
+                        Retry loading banks
+                      </button>
+                    )}
+                  </div>
 
-                      <p className="text-sm text-zinc-400">
-                        Your public organisation identity.
+                  <div>
+                    <label className="mb-2 block text-sm font-semibold text-zinc-700">
+                      Account number
+                    </label>
+
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      maxLength={10}
+                      value={bankAccountNumber}
+                      onChange={(event) =>
+                        setBankAccountNumber(
+                          event.target.value.replace(/\D/g, "").slice(0, 10),
+                        )
+                      }
+                      placeholder="Enter your 10-digit account number"
+                      disabled={bankAccountLoading}
+                      className="h-14 w-full rounded-xl border border-zinc-200 px-4 text-base outline-none transition focus:border-purple-500 focus:ring-4 focus:ring-purple-100"
+                    />
+                  </div>
+
+                  <div className="rounded-xl border border-purple-100 bg-purple-50 p-4">
+                    <div className="flex items-start gap-3">
+                      <FiShield
+                        className="mt-0.5 shrink-0 text-[#6D28D9]"
+                        size={18}
+                      />
+
+                      <p className="text-xs leading-6 text-zinc-600">
+                        Your account details will be resolved through Paystack.
+                        The account holder&apos;s name must match your
+                        registered organisation name.
                       </p>
                     </div>
                   </div>
 
-                  <div className="mt-7 rounded-2xl border border-dashed border-purple-200 bg-[#FCFAFF] p-6">
-                    <p className="text-sm font-semibold text-[#190D2E]">
-                      Branding settings
-                    </p>
+                  {bankAccountError && (
+                    <div className="rounded-xl border border-red-100 bg-red-50 px-4 py-3">
+                      <p className="text-sm leading-6 text-red-600">
+                        {bankAccountError}
+                      </p>
+                    </div>
+                  )}
 
-                    <p className="mt-2 text-sm leading-6 text-zinc-500">
-                      Your organisation logo and cover image upload controls
-                      will appear here.
-                    </p>
-                  </div>
+                  {bankAccountSuccess && (
+                    <div className="rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3">
+                      <p className="text-sm leading-6 text-emerald-700">
+                        {bankAccountSuccess}
+                      </p>
+                    </div>
+                  )}
 
-                  <div className="mt-6">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                      Organisation name
-                    </p>
+                  <button
+                    type="submit"
+                    disabled={
+                      bankAccountLoading ||
+                      banksLoading ||
+                      banks.length === 0 ||
+                      !selectedBank ||
+                      bankAccountNumber.length !== 10
+                    }
+                    className="flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-[#6D28D9] text-sm font-bold text-white transition hover:bg-[#5B21B6] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {bankAccountLoading ? (
+                      <>
+                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                        Verifying account...
+                      </>
+                    ) : (
+                      <>
+                        <FiCheckCircle size={17} />
+                        Verify and save bank account
+                      </>
+                    )}
+                  </button>
+                </form>
+              </div>
+            </div>
+          )}
 
-                    <p className="mt-2 text-base font-bold text-[#190D2E]">
-                      {account.organisation_name}
-                    </p>
-                  </div>
-
-                  <div className="mt-6">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                      Public profile URL
-                    </p>
-
-                    <p className="mt-2 break-all text-sm text-[#6D28D9]">
-                      {account.slug
-                        ? `https://www.tippified.com/organisations/${account.slug}`
-                        : "Your public profile URL will be available soon."}
-                    </p>
-                  </div>
+          {/* ORGANISATION KYC NOTICE */}
+          {account.account_type === "organisation" && (
+            <section className="mb-8 flex flex-col gap-5 rounded-2xl border border-purple-100 bg-purple-50/70 p-6 md:flex-row md:items-center md:justify-between">
+              <div className="flex items-start gap-4">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-[#6D28D9]">
+                  <FiShield size={20} />
                 </div>
-              ) : (
-                <div className="rounded-3xl border border-zinc-100 bg-white p-6">
-                  <h3 className="text-lg font-bold text-[#190D2E]">
-                    Personal account
+
+                <div>
+                  <h3
+                    className={`${fredoka.className} text-[15px] font-bold leading-6 text-[#190D2E]`}
+                  >
+                    Complete your organisation verification
                   </h3>
 
-                  <p className="mt-2 text-sm leading-6 text-zinc-500">
-                    Your personal account settings will be available here.
+                  <p className="mt-1.5 text-sm leading-6 text-zinc-500">
+                    Upload your organisation&apos;s CAC certificate to verify
+                    your crowdfunding account and establish trust with your
+                    supporters.
                   </p>
                 </div>
-              )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => router.push("/crowdfunding-organization-kyc")}
+                className="flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#6D28D9] px-6 text-sm font-bold text-white transition hover:bg-[#5B21B6]"
+              >
+                Complete Organisation KYC
+                <FiArrowRight size={16} />
+              </button>
             </section>
           )}
+
+          {/* ORGANISATION SUBSCRIPTION */}
+          {account.account_type === "organisation" && (
+            <SubscriptionCard
+              data={subscription}
+              loading={subscriptionLoading}
+              error={subscriptionError}
+            />
+          )}
+
+          {campaignStatsError && (
+            <div className="mb-4 rounded-xl border border-red-100 bg-red-50 px-4 py-3">
+              <p className="text-sm text-red-600">{campaignStatsError}</p>
+            </div>
+          )}
+
+          {/* STATISTICS */}
+          <section className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard
+              title="Total funds raised"
+              value={
+                campaignStatsLoading
+                  ? "..."
+                  : `₦${campaignStats.totalFundsRaised.toLocaleString("en-NG", {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}`
+              }
+              description="Your fundraising total"
+              icon={FiDollarSign}
+              iconStyle="bg-purple-50 text-[#7C3AED]"
+            />
+
+            <StatCard
+              title="Active campaigns"
+              value={
+                campaignStatsLoading
+                  ? "..."
+                  : String(campaignStats.activeCampaigns)
+              }
+              description="Currently running campaigns"
+              icon={FiTarget}
+              iconStyle="bg-blue-50 text-blue-600"
+            />
+
+            <StatCard
+              title="Total contributors"
+              value={
+                campaignStatsLoading
+                  ? "..."
+                  : String(
+                      campaignStats.totalContributors.toLocaleString("en-NG"),
+                    )
+              }
+              description="People supporting your causes"
+              icon={FiUsers}
+              iconStyle="bg-emerald-50 text-emerald-600"
+            />
+
+            <StatCard
+              title="Campaign views"
+              value={
+                campaignStatsLoading
+                  ? "..."
+                  : String(campaignStats.campaignViews.toLocaleString("en-NG"))
+              }
+              description="Total campaign page visits"
+              icon={FiEye}
+              iconStyle="bg-orange-50 text-orange-600"
+            />
+          </section>
+
+          {/* MAIN GRID */}
+          <section className="mt-8 grid gap-6 xl:grid-cols-[1.55fr_0.85fr]">
+            {/* FUNDRAISING PERFORMANCE */}
+            <div className="rounded-3xl border border-zinc-100 bg-white p-6 md:p-8"></div>
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <h3
+                  className={`${fredoka.className} text-[18px] font-bold leading-7 text-[#190D2E]`}
+                >
+                  Fundraising overview
+                </h3>
+
+                <p className="mt-1.5 text-sm leading-6 text-zinc-400">
+                  Track the progress of your fundraising activities.
+                </p>
+              </div>
+
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-purple-50 text-[#7C3AED]">
+                <FiTrendingUp size={20} />
+              </div>
+            </div>
+
+            {campaignStats.activeCampaigns === 0 ? (
+              // EMPTY STATE — NO ACTIVE CAMPAIGNS
+              <div className="mt-8 flex min-h-60 flex-col items-center justify-center rounded-2xl border border-dashed border-purple-100 bg-[#FCFAFF] px-6 py-10 text-center">
+                <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-white text-[#8B5CF6] shadow-[0_8px_25px_-12px_rgba(109,40,217,0.25)]">
+                  <FiActivity size={26} />
+                </div>
+
+                <h4
+                  className={`${fredoka.className} mt-6 text-base font-bold leading-6 text-[#190D2E]`}
+                >
+                  Your fundraising story starts here
+                </h4>
+
+                <p className="mt-2.5 max-w-sm text-sm leading-6 text-zinc-400">
+                  Launch your first campaign to unlock your fundraising
+                  performance, contributions and growth insights.
+                </p>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (account.account_type === "organisation") {
+                      handleStartCampaign();
+                    } else {
+                      alert("Individual campaign creation is coming next.");
+                    }
+                  }}
+                  disabled={checkingOrganizationKYC}
+                  className="mt-6 inline-flex items-center gap-2 text-sm font-bold text-[#6D28D9] hover:text-[#4C1D95]"
+                >
+                  Start your first campaign
+                  <FiArrowRight size={16} />
+                </button>
+              </div>
+            ) : (
+              // PREMIUM STATE — ACTIVE CAMPAIGNS
+              <div className="mt-8 overflow-hidden rounded-2xl border border-purple-100 bg-white shadow-[0_12px_40px_-24px_rgba(88,28,135,0.25)]">
+                <div className="relative overflow-hidden bg-linear-to-br from-[#190D2E] via-[#351365] to-[#6D28D9] px-6 py-7 text-white sm:px-8">
+                  <div className="absolute -right-12 -top-16 h-48 w-48 rounded-full bg-purple-400/20 blur-3xl" />
+                  <div className="absolute -bottom-20 left-1/3 h-40 w-40 rounded-full bg-fuchsia-400/10 blur-3xl" />
+
+                  <div className="relative flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-purple-200">
+                        <FiActivity size={14} />
+                        Fundraising overview
+                      </div>
+
+                      <h4
+                        className={`${fredoka.className} mt-3 text-2xl font-bold`}
+                      >
+                        Your impact is growing
+                      </h4>
+
+                      <p className="mt-2 max-w-md text-sm leading-6 text-purple-100/75">
+                        Track the performance of your active campaigns and see
+                        how your supporters are contributing to your cause.
+                      </p>
+                    </div>
+
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/10">
+                      <FiTrendingUp size={23} />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-3 sm:p-7">
+                  <div className="rounded-xl border border-purple-100 bg-[#FCFAFF] p-5">
+                    <p className="text-xs font-medium text-zinc-500">
+                      Active campaigns
+                    </p>
+                    <p className="mt-3 text-3xl font-bold tracking-tight text-[#190D2E]">
+                      {campaignStatsLoading
+                        ? "..."
+                        : campaignStats.activeCampaigns.toLocaleString("en-NG")}
+                    </p>
+                    <p className="mt-2 text-xs text-zinc-400">
+                      Currently running
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-purple-100 bg-[#FCFAFF] p-5">
+                    <p className="text-xs font-medium text-zinc-500">
+                      Total contributors
+                    </p>
+                    <p className="mt-3 text-3xl font-bold tracking-tight text-[#190D2E]">
+                      {campaignStatsLoading
+                        ? "..."
+                        : campaignStats.totalContributors.toLocaleString(
+                            "en-NG",
+                          )}
+                    </p>
+                    <p className="mt-2 text-xs text-zinc-400">
+                      Across active campaigns
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-purple-100 bg-[#FCFAFF] p-5">
+                    <p className="text-xs font-medium text-zinc-500">
+                      Campaign views
+                    </p>
+                    <p className="mt-3 text-3xl font-bold tracking-tight text-[#190D2E]">
+                      {campaignStatsLoading
+                        ? "..."
+                        : campaignStats.campaignViews.toLocaleString("en-NG")}
+                    </p>
+                    <p className="mt-2 text-xs text-zinc-400">
+                      Throughout active campaigns
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mx-5 mb-5 rounded-xl border border-purple-100 bg-linear-to-r from-[#FCFAFF] to-[#F5EEFF] p-5 sm:mx-7 sm:mb-7">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <p className="text-sm font-semibold text-zinc-600">
+                        Total funds raised
+                      </p>
+                      <p className="mt-2 text-3xl font-bold tracking-tight text-[#6D28D9]">
+                        {campaignStatsLoading
+                          ? "..."
+                          : `₦${campaignStats.totalFundsRaised.toLocaleString(
+                              "en-NG",
+                              {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2,
+                              },
+                            )}`}
+                      </p>
+                      <p className="mt-1 text-xs text-zinc-400">
+                        Combined funds raised by active campaigns
+                      </p>
+                    </div>
+
+                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white text-[#8B5CF6] shadow-sm">
+                      <FiTrendingUp size={20} />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ACCOUNT OVERVIEW */}
+            <div className="rounded-3xl border border-zinc-100 bg-white p-6 md:p-8">
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <h3
+                    className={`${fredoka.className} text-[18px] font-bold leading-7 text-[#190D2E]`}
+                  >
+                    Account overview
+                  </h3>
+
+                  <p className="mt-1.5 text-sm leading-6 text-zinc-400">
+                    Your crowdfunding account.
+                  </p>
+                </div>
+
+                <FiShield className="text-[#8B5CF6]" size={21} />
+              </div>
+
+              <div className="mt-8 flex items-center gap-4">
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-linear-to-br from-[#7C3AED] to-[#A78BFA] text-xl font-bold text-white">
+                  {initials}
+                </div>
+
+                <div className="min-w-0">
+                  <h4 className="truncate text-base font-bold leading-6 text-[#190D2E]">
+                    {accountName}
+                  </h4>
+
+                  <p className="mt-1 truncate text-[13px] leading-5 text-zinc-400">
+                    {account.email}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-8 space-y-5">
+                <div className="flex items-center justify-between gap-4 border-b border-zinc-50 pb-5">
+                  <span className="text-sm text-zinc-400">Account type</span>
+
+                  <span className="rounded-lg bg-purple-50 px-3.5 py-2 text-xs font-bold capitalize text-[#6D28D9]">
+                    {account.account_type}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-4 border-b border-zinc-50 pb-5">
+                  <span className="text-sm text-zinc-400">Email status</span>
+
+                  <span className="flex items-center gap-2 text-sm font-bold text-emerald-600">
+                    <FiCheckCircle size={15} />
+                    {account.is_email_verified ? "Verified" : "Unverified"}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-4">
+                  <span className="text-sm text-zinc-400">Member since</span>
+
+                  <span className="text-sm font-semibold text-[#190D2E]">
+                    {formatDate(account.created_at)}
+                  </span>
+                </div>
+              </div>
+
+              {account.account_type === "organisation" && (
+                <div className="border-t border-zinc-100 pt-6">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <h4 className="text-sm font-bold text-[#190D2E]">
+                        Organisation bank account
+                      </h4>
+
+                      <p className="mt-1 text-xs text-zinc-400">
+                        Your registered payout bank account.
+                      </p>
+                    </div>
+
+                    {savedBankAccount?.verification_status === "verified" ? (
+                      <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-600">
+                        <FiCheckCircle size={13} />
+                        Verified
+                      </span>
+                    ) : (
+                      <span className="shrink-0 rounded-full bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-600">
+                        Not added
+                      </span>
+                    )}
+                  </div>
+
+                  {bankAccountFetching ? (
+                    <div className="mt-5 space-y-3">
+                      <div className="h-4 w-2/3 animate-pulse rounded bg-zinc-100" />
+                      <div className="h-4 w-1/2 animate-pulse rounded bg-zinc-100" />
+                      <div className="h-4 w-3/4 animate-pulse rounded bg-zinc-100" />
+                    </div>
+                  ) : savedBankAccount ? (
+                    <div className="mt-5 space-y-4 rounded-2xl border border-purple-100 bg-[#FAF8FF] p-4">
+                      <div>
+                        <p className="text-xs text-zinc-400">Bank name</p>
+                        <p className="mt-1 text-sm font-semibold text-[#190D2E]">
+                          {savedBankAccount.bank_name}
+                        </p>
+                      </div>
+
+                      <div>
+                        <p className="text-xs text-zinc-400">Account name</p>
+                        <p className="mt-1 text-sm font-semibold text-[#190D2E]">
+                          {savedBankAccount.account_name}
+                        </p>
+                      </div>
+
+                      <div>
+                        <p className="text-xs text-zinc-400">Account number</p>
+                        <p className="mt-1 text-sm font-semibold tracking-wider text-[#190D2E]">
+                          {savedBankAccount.account_number}
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBankAccountError("");
+                          setBankAccountSuccess("");
+                          setBankAccountModalOpen(true);
+                          fetchBanks();
+                        }}
+                        className="pt-1 text-sm font-bold text-[#7C3AED] transition hover:text-[#5B21B6]"
+                      >
+                        Change bank account
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="mt-5 rounded-2xl border border-dashed border-purple-200 bg-purple-50/50 p-5 text-center">
+                      <FiCreditCard
+                        className="mx-auto text-[#8B5CF6]"
+                        size={23}
+                      />
+
+                      <p className="mt-3 text-sm font-semibold text-[#190D2E]">
+                        No bank account added yet
+                      </p>
+
+                      <p className="mt-1 text-xs leading-5 text-zinc-400">
+                        Add your organisation&apos;s bank account to complete
+                        your payout details.
+                      </p>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBankAccountError("");
+                          setBankAccountSuccess("");
+                          setBankAccountModalOpen(true);
+                          fetchBanks();
+                        }}
+                        className="mt-4 rounded-xl bg-[#7C3AED] px-5 py-2.5 text-xs font-bold text-white transition hover:bg-[#6D28D9]"
+                      >
+                        Add bank account
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="mt-8 rounded-xl bg-[#F8F5FF] p-5">
+                <div className="flex items-center gap-2.5">
+                  <p className="text-sm font-bold leading-6 text-[#190D2E]">
+                    Your cause matters.
+                  </p>
+                </div>
+
+                <p className="mt-2.5 text-[13px] leading-6 text-zinc-500">
+                  Every great campaign begins with a purpose. Tell your story
+                  and give people a reason to support it.
+                </p>
+              </div>
+            </div>
+          </section>
+
+          {/* RECENT CONTRIBUTIONS */}
+          {campaignStats.activeCampaigns > 0 && (
+            <section className="mt-8 overflow-hidden rounded-3xl border border-zinc-100 bg-white p-6 shadow-[0_8px_35px_-28px_rgba(88,28,135,0.25)] md:p-8">
+              {/* HEADER */}
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <h3
+                    className={`${fredoka.className} text-[18px] font-bold leading-7 text-[#190D2E]`}
+                  >
+                    Recent contributions
+                  </h3>
+
+                  <p className="mt-1.5 text-sm leading-6 text-zinc-400">
+                    The latest support across your active campaigns.
+                  </p>
+                </div>
+
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-purple-50 text-[#7C3AED]">
+                  <FiCreditCard size={20} />
+                </div>
+              </div>
+
+              {/* LOADING STATE */}
+              {recentContributionsLoading && (
+                <div className="mt-7 space-y-4">
+                  {[1, 2, 3].map((item) => (
+                    <div
+                      key={item}
+                      className="flex animate-pulse items-center gap-3 rounded-2xl bg-[#FCFAFF] p-4"
+                    >
+                      <div className="h-11 w-11 shrink-0 rounded-full bg-purple-100" />
+
+                      <div className="min-w-0 flex-1 space-y-2">
+                        <div className="h-3 w-28 rounded bg-purple-100" />
+                        <div className="h-2.5 w-40 max-w-full rounded bg-zinc-100" />
+                      </div>
+
+                      <div className="h-4 w-20 rounded bg-purple-100" />
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* ERROR STATE */}
+              {!recentContributionsLoading && recentContributionsError && (
+                <div className="mt-7 rounded-2xl border border-red-100 bg-red-50 px-5 py-6 text-center">
+                  <p className="text-sm text-red-600">
+                    {recentContributionsError}
+                  </p>
+
+                  <button
+                    type="button"
+                    onClick={() => void fetchRecentContributions()}
+                    className="mt-3 text-sm font-semibold text-[#6D28D9] hover:text-[#4C1D95]"
+                  >
+                    Try again
+                  </button>
+                </div>
+              )}
+
+              {/* EMPTY STATE */}
+              {!recentContributionsLoading &&
+                !recentContributionsError &&
+                recentContributions.length === 0 && (
+                  <div className="mt-7 flex min-h-40 flex-col items-center justify-center rounded-2xl bg-[#FCFAFF] px-6 py-8 text-center">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white text-[#8B5CF6] shadow-sm">
+                      <FiUsers size={21} />
+                    </div>
+
+                    <h4
+                      className={`${fredoka.className} mt-4 text-[15px] font-bold text-[#190D2E]`}
+                    >
+                      Your first contribution is on its way
+                    </h4>
+
+                    <p className="mt-1.5 max-w-sm text-[13px] leading-6 text-zinc-400">
+                      When supporters contribute to your active campaigns, their
+                      activity will appear here.
+                    </p>
+                  </div>
+                )}
+
+              {/* CONTRIBUTION LIST */}
+              {!recentContributionsLoading &&
+                !recentContributionsError &&
+                recentContributions.length > 0 && (
+                  <div className="mt-7 divide-y divide-zinc-100">
+                    {recentContributions.map((contribution) => (
+                      <div
+                        key={contribution.id}
+                        className="flex items-center gap-3 py-4 first:pt-0 last:pb-0"
+                      >
+                        {/* AVATAR */}
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-purple-50 text-[#7C3AED]">
+                          <FiUser size={19} />
+                        </div>
+
+                        {/* CONTRIBUTOR DETAILS */}
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-semibold text-[#190D2E]">
+                            {contribution.is_anonymous
+                              ? "Anonymous supporter"
+                              : contribution.contributor_name}
+                          </p>
+
+                          <p className="mt-1 truncate text-xs text-zinc-500">
+                            {contribution.campaign_name}
+                          </p>
+
+                          <p className="mt-1 text-[11px] text-zinc-400">
+                            {formatContributionDate(
+                              contribution.contributed_at,
+                            )}
+                          </p>
+                        </div>
+
+                        {/* CONTRIBUTION AMOUNT */}
+                        <div className="shrink-0 text-right">
+                          <p className="text-sm font-bold tabular-nums text-emerald-600">
+                            +
+                            {formatContributionAmount(
+                              contribution.amount,
+                              contribution.currency,
+                            )}
+                          </p>
+
+                          <p className="mt-1 text-[10px] font-medium text-zinc-400">
+                            Successful
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+              {/* FOOTER */}
+              {!recentContributionsLoading &&
+                !recentContributionsError &&
+                recentContributions.length > 0 && (
+                  <div className="mt-6 flex items-center justify-between border-t border-zinc-100 pt-4">
+                    <p className="text-xs text-zinc-400">
+                      Showing latest {recentContributions.length} contributions
+                    </p>
+
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#7C3AED]">
+                      Live activity
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                    </span>
+                  </div>
+                )}
+            </section>
+          )}
+          {/* FOOTER */}
+          <footer className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-zinc-100 py-8 text-center sm:flex-row sm:text-left">
+            <p className="text-xs leading-5 text-zinc-400">
+              ©️ {new Date().getFullYear()} Tippified. All rights reserved.
+            </p>
+
+            <div className="flex items-center gap-5 text-xs font-medium text-zinc-400">
+              <Link href="/" className="transition hover:text-[#6D28D9]">
+                Visit Tippified
+              </Link>
+
+              <span className="flex items-center gap-1.5">
+                <FiShield size={13} />
+                Secure crowdfunding
+              </span>
+            </div>
+          </footer>
         </div>
       </div>
       {/* ORGANISATION KYC MODAL */}
