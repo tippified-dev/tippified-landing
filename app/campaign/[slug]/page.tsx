@@ -112,6 +112,7 @@ interface CampaignResponse {
     end_date: string | null;
     organisation: {
       name: string | null;
+      slug: string | null;
     };
   };
   fundraising: {
@@ -189,14 +190,6 @@ function formatToday(): string {
     month: "long",
     year: "numeric",
   }).format(new Date());
-}
-
-function slugifyOrg(name: string): string {
-  return name
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
 }
 
 function useAnimatedNumber(target: number): number {
@@ -1199,8 +1192,9 @@ export default function PublicCampaignPage() {
   const gallery = campaign.gallery || [];
   const contributions = campaign.recent_contributions || [];
   const orgName = current.organisation?.name || "Campaign organiser";
-  const orgHref = `/organisations/${slugifyOrg(orgName)}`;
+  const orgSlug = current.organisation?.slug;
 
+  const orgHref = orgSlug ? `/organisations/${orgSlug}` : null;
   const contributeHref = `/campaign/${slug}/contribute`;
   const remaining = Math.max(target - raised, 0);
   const canContribute = campaign.can_receive_contributions;
@@ -1505,26 +1499,44 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
                 View story
               </span>
             </button>
-            <a
-              href={orgHref}
-              className="group flex flex-1 items-center gap-3 rounded-2xl bg-linear-to-br from-[#6D28D9] to-[#A78BFA] p-4 text-white shadow-[0_18px_36px_-16px_rgba(109,40,217,0.7)] transition hover:brightness-105 active:scale-[0.99]"
-            >
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/20 text-lg font-extrabold backdrop-blur">
-                {orgName.charAt(0).toUpperCase()}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[11px] font-bold tracking-[0.12em] text-white/75 uppercase">
-                  Campaign Organizer
+            {orgHref ? (
+              <Link
+                href={orgHref}
+                className="group flex flex-1 items-center gap-3 rounded-2xl bg-linear-to-br from-[#6D28D9] to-[#A78BFA] p-4 text-white shadow-[0_18px_36px_-16px_rgba(109,40,217,0.7)] transition hover:brightness-105 active:scale-[0.99]"
+              >
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/20 text-lg font-extrabold backdrop-blur">
+                  {orgName.charAt(0).toUpperCase()}
                 </span>
-                <span className="mt-0.5 block truncate text-[15px] font-bold">
-                  {orgName}
+
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[11px] font-bold tracking-[0.12em] text-white/75 uppercase">
+                    Campaign Organizer
+                  </span>
+                  <span className="mt-0.5 block truncate text-[15px] font-bold">
+                    {orgName}
+                  </span>
                 </span>
-              </span>
-              <FiExternalLink
-                size={17}
-                className="shrink-0 text-white/80 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-              />
-            </a>
+
+                <FiExternalLink
+                  size={17}
+                  className="shrink-0 text-white/80 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                />
+              </Link>
+            ) : (
+              <div className="flex flex-1 items-center gap-3 rounded-2xl bg-purple-100 p-4 text-[#190D2E]">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-purple-200 text-lg font-extrabold">
+                  {orgName.charAt(0).toUpperCase()}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[11px] font-bold uppercase tracking-[0.12em] text-purple-600">
+                    Campaign Organizer
+                  </span>
+                  <span className="mt-0.5 block truncate text-[15px] font-bold">
+                    {orgName}
+                  </span>
+                </span>
+              </div>
+            )}
           </div>
         </div>
 
@@ -2303,12 +2315,18 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
                     <p className="text-[11px] font-bold tracking-wide text-purple-600 uppercase">
                       Campaign Organizer
                     </p>
-                    <a
-                      href={orgHref}
-                      className="font-bold text-[#190D2E] underline decoration-purple-300 underline-offset-4"
-                    >
-                      {orgName}
-                    </a>
+                    {orgHref ? (
+                      <Link
+                        href={orgHref}
+                        className="font-bold text-[#190D2E] underline decoration-purple-300 underline-offset-4"
+                      >
+                        {orgName}
+                      </Link>
+                    ) : (
+                      <span className="font-bold text-[#190D2E]">
+                        {orgName}
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
