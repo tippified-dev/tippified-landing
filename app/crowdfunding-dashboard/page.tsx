@@ -688,7 +688,7 @@ export default function CrowdfundingDashboard() {
     // as their respective features are implemented.
   };
 
-  const fetchBanks = async () => {
+  const fetchBanks = useCallback(async () => {
     setBanksLoading(true);
     setBankAccountFetching(true);
     setBankAccountError("");
@@ -724,7 +724,13 @@ export default function CrowdfundingDashboard() {
       setBanksLoading(false);
       setBankAccountFetching(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    if (account?.account_type === "organisation") {
+      void fetchBanks();
+    }
+  }, [account?.account_type, fetchBanks]);
 
   const handleSaveBankAccount = async (
     event: React.FormEvent<HTMLFormElement>,
