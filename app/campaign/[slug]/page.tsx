@@ -2313,7 +2313,7 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
 
                   <div>
                     <p className="text-[11px] font-bold tracking-wide text-purple-600 uppercase">
-                      Campaign Organizer
+                      Campaign Organizers
                     </p>
                     {orgHref ? (
                       <Link
