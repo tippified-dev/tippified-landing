@@ -468,7 +468,7 @@ export default async function CrowdfundingExplorePage({
               href="/crowdfunding"
               className="text-sm font-semibold text-purple-700 hover:text-purple-900"
             >
-              Clear filter
+              Delete filter
             </Link>
           </div>
         )}
