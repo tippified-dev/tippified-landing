@@ -51,7 +51,7 @@ interface ExploreCampaign {
     type: "featured" | "urgent" | "critical";
     starts_at: string;
     expires_at: string;
-  };
+  } | null;
 }
 
 interface ExploreResponse {
@@ -61,6 +61,7 @@ interface ExploreResponse {
     featured: ExploreCampaign[];
     urgent: ExploreCampaign[];
     critical: ExploreCampaign[];
+    discover: ExploreCampaign[];
   };
   filters: {
     category: string | null;
@@ -68,7 +69,7 @@ interface ExploreResponse {
 }
 
 interface SectionConfig {
-  key: "featured" | "urgent" | "critical";
+  key: "featured" | "urgent" | "critical" | "discover";
   title: string;
   description: string;
   tag: string;
@@ -92,6 +93,13 @@ const SECTIONS: SectionConfig[] = [
     title: "Critical Campaigns",
     description: "Campaigns facing particularly pressing needs.",
     tag: "Critical",
+  },
+  {
+    key: "discover",
+    title: "discover Campaigns",
+    description:
+      "Explore more active campaigns from organisations and individuals on Tippified.",
+    tag: "Discover",
   },
 ];
 
@@ -398,8 +406,9 @@ export default async function CrowdfundingExplorePage({
             </h1>
 
             <p className="mt-5 max-w-2xl text-sm leading-7 text-purple-100 sm:text-base">
-              Explore campaigns from organisations working to make a difference.
-              Find a cause that matters to you and become part of its story.
+              Explore fundraising campaigns from individuals and organisations
+              working to make a difference. Find a cause that matters to you and
+              become part of its story.
             </p>
 
             <div className="mt-8 border-t border-white/20 pt-5">
@@ -468,7 +477,7 @@ export default async function CrowdfundingExplorePage({
               href="/crowdfunding"
               className="text-sm font-semibold text-purple-700 hover:text-purple-900"
             >
-              Delete filter
+              Clear filter
             </Link>
           </div>
         )}
