@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { FiArrowUpRight, FiMapPin } from "react-icons/fi";
+
 export const metadata: Metadata = {
   title: "Explore Fundraising Campaigns | Tippified",
   description:
@@ -96,7 +98,7 @@ const SECTIONS: SectionConfig[] = [
   },
   {
     key: "discover",
-    title: "discover Campaigns",
+    title: "Discover Campaigns",
     description:
       "Explore more active campaigns from organisations and individuals on Tippified.",
     tag: "Discover",
@@ -171,23 +173,6 @@ function formatCurrency(amount: string, currency: string): string {
   }
 }
 
-function formatDate(date: string | null): string {
-  if (!date) return "Not specified";
-
-  const parsedDate = new Date(date);
-
-  if (Number.isNaN(parsedDate.getTime())) {
-    return "Not specified";
-  }
-
-  return new Intl.DateTimeFormat("en-NG", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "Africa/Lagos",
-  }).format(parsedDate);
-}
-
 function formatCurrentDate(date: string | null): string {
   const parsedDate = date ? new Date(date) : new Date();
 
@@ -203,20 +188,34 @@ function formatCurrentDate(date: string | null): string {
 function CampaignCard({
   campaign,
   tag,
+  referenceDate,
 }: {
   campaign: ExploreCampaign;
   tag: string;
+  referenceDate: string | null;
 }) {
   const progress = Math.min(
     100,
     Math.max(0, campaign.progress_percentage || 0),
   );
 
+  const daysLeft =
+    campaign.end_date && referenceDate
+      ? Math.max(
+          0,
+          Math.ceil(
+            (new Date(campaign.end_date).getTime() -
+              new Date(referenceDate).getTime()) /
+              (1000 * 60 * 60 * 24),
+          ),
+        )
+      : null;
+
   return (
-    <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white transition duration-300 hover:-translate-y-1 hover:border-purple-200 hover:shadow-lg">
+    <article className="group relative flex h-full flex-col overflow-hidden rounded-[20px] border border-white/70 bg-white shadow-[0_8px_30px_rgba(37,16,79,0.08)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_40px_rgba(75,33,133,0.18)]">
       <Link
         href={`/campaign/${campaign.slug}`}
-        className="relative block aspect-16/10 overflow-hidden bg-gray-100"
+        className="relative block aspect-4/3 overflow-hidden bg-purple-50"
         aria-label={`View ${campaign.name} campaign`}
       >
         {campaign.banner_url ? (
@@ -225,53 +224,65 @@ function CampaignCard({
             alt={campaign.name}
             fill
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
-            className="object-cover transition duration-500 group-hover:scale-105"
+            className="object-cover transition duration-500 group-hover:scale-[1.06]"
           />
         ) : (
-          <div className="flex h-full items-center justify-center bg-linear-to-br from-purple-100 to-indigo-100">
-            <span className="text-3xl font-bold text-purple-300">T</span>
+          <div className="flex h-full items-center justify-center bg-linear-to-br from-[#25104f] via-[#4b2185] to-[#7138a8]">
+            <span className="font-[Fredoka] text-4xl font-bold text-white/90">
+              T
+            </span>
           </div>
         )}
 
-        <span className="absolute left-3 top-3 rounded-full bg-purple-700 px-3 py-1 text-xs font-semibold text-white">
+        <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-black/45 via-black/0 to-black/10" />
+
+        <span className="absolute left-2.5 top-2.5 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[#4b2185] shadow-sm backdrop-blur">
           {tag}
         </span>
+
+        {daysLeft !== null && (
+          <span className="absolute bottom-2.5 right-2.5 rounded-full bg-black/55 px-2.5 py-1 text-[10px] font-semibold text-white backdrop-blur">
+            {daysLeft === 0 ? "Ending today" : `${daysLeft}d left`}
+          </span>
+        )}
       </Link>
 
-      <div className="flex flex-1 flex-col p-4">
+      <div className="flex flex-1 flex-col px-3 pb-3 pt-2.5 sm:p-4 sm:pt-3">
         {campaign.category && (
-          <Link
-            href={`/crowdfunding?category=${encodeURIComponent(
-              campaign.category.slug,
-            )}`}
-            className="mb-2 w-fit text-xs font-semibold uppercase tracking-wide text-purple-700 hover:text-purple-900"
-          >
+          <span className="mb-1.5 w-fit text-[10px] font-bold uppercase tracking-[0.12em] text-[#7138a8] sm:text-[11px]">
             {campaign.category.name}
-          </Link>
+          </span>
         )}
 
         <Link href={`/campaign/${campaign.slug}`}>
-          <h3 className="line-clamp-2 text-base font-bold leading-snug text-gray-900 transition group-hover:text-purple-700">
+          <h3 className="line-clamp-2 min-h-10 font-[Bricolage_Grotesque] text-[13px] font-bold leading-tight text-gray-950 transition group-hover:text-[#4b2185] sm:min-h-11 sm:text-[15px]">
             {campaign.name}
           </h3>
         </Link>
 
-        <p className="mt-2 line-clamp-3 text-sm leading-6 text-gray-600">
+        <p className="mt-1 line-clamp-2 hidden text-[12px] leading-5 text-gray-500 sm:block sm:text-[13px]">
           {campaign.about}
         </p>
 
-        <div className="mt-4">
-          <div className="mb-2 flex items-center justify-between gap-2 text-xs">
-            <span className="font-semibold text-purple-700">
-              {progress.toFixed(0)}% raised
-            </span>
-            <span className="text-gray-500">
+        {campaign.location && (
+          <p className="mt-1.5 flex items-center gap-1 truncate text-[11px] text-gray-500">
+            <FiMapPin className="shrink-0 text-[#7138a8]" />
+            {campaign.location}
+          </p>
+        )}
+
+        <div className="mt-3">
+          <div className="flex items-end justify-between gap-2">
+            <p className="font-[Bricolage_Grotesque] text-[13px] font-bold leading-none text-gray-950 sm:text-[15px]">
               {formatCurrency(campaign.total_raised, campaign.currency)}
-            </span>
+            </p>
+            <p className="text-[10px] font-bold text-[#7138a8] sm:text-[11px]">
+              {progress.toFixed(0)}%
+            </p>
           </div>
 
           <div
-            className="h-2 overflow-hidden rounded-full bg-gray-100"
+            className="mt-2 h-1.25 overflow-hidden rounded-full bg-purple-100"
             role="progressbar"
             aria-valuenow={progress}
             aria-valuemin={0}
@@ -279,50 +290,24 @@ function CampaignCard({
             aria-label={`${progress.toFixed(0)} percent of target raised`}
           >
             <div
-              className="h-full rounded-full bg-purple-600 transition-all"
+              className="h-full rounded-full bg-linear-to-r from-[#4b2185] to-[#7138a8] transition-all"
               style={{ width: `${progress}%` }}
             />
           </div>
 
-          <div className="mt-2 flex items-center justify-between gap-2 text-xs text-gray-500">
-            <span>Target</span>
-            <span className="font-semibold text-gray-800">
-              {formatCurrency(campaign.target_amount, campaign.currency)}
-            </span>
-          </div>
+          <p className="mt-1.5 truncate text-[10px] text-gray-400 sm:text-[11px]">
+            of {formatCurrency(campaign.target_amount, campaign.currency)} goal
+          </p>
         </div>
 
-        <div className="mt-4 space-y-2 border-t border-gray-100 pt-3 text-xs text-gray-500">
-          <div className="flex justify-between gap-2">
-            <span>Published</span>
-            <span>{formatDate(campaign.published_at)}</span>
-          </div>
-
-          <div className="flex justify-between gap-2">
-            <span>Ends</span>
-            <span>{formatDate(campaign.end_date)}</span>
-          </div>
-        </div>
-
-        <div className="mt-auto border-t border-gray-100 pt-3">
-          <span className="text-xs text-gray-500">Organised by</span>
-          <Link
-            href={`/organisations/${campaign.organisation.slug}`}
-            className="mt-1 block truncate text-sm font-semibold text-gray-800 hover:text-purple-700"
-          >
+        <div className="mt-3 flex items-center justify-between border-t border-purple-50 pt-2.5">
+          <span className="max-w-[70%] truncate text-[11px] font-semibold text-gray-700">
             {campaign.organisation.name}
-          </Link>
-        </div>
-
-        <Link
-          href={`/campaign/${campaign.slug}`}
-          className="mt-4 flex w-full items-center justify-center rounded-xl bg-purple-700 px-4 py-3 text-sm font-semibold text-white transition hover:bg-purple-800"
-        >
-          View Campaign
-          <span className="ml-2" aria-hidden="true">
-            →
           </span>
-        </Link>
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#4b2185] text-white transition group-hover:bg-[#7138a8]">
+            <FiArrowUpRight className="text-[14px]" />
+          </span>
+        </div>
       </div>
     </article>
   );
@@ -331,37 +316,41 @@ function CampaignCard({
 function CampaignSection({
   config,
   campaigns,
+  referenceDate,
 }: {
   config: SectionConfig;
   campaigns: ExploreCampaign[];
+  referenceDate: string | null;
 }) {
   if (campaigns.length === 0) {
     return null;
   }
 
   return (
-    <section className="mt-12">
-      <div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+    <section className="mt-10 sm:mt-12">
+      <div className="mb-4 flex items-end justify-between gap-3 sm:mb-6">
         <div>
           <div className="flex items-center gap-2">
-            <h2 className="text-2xl font-bold tracking-tight text-gray-950">
+            <h2 className="font-[Bricolage_Grotesque] text-[20px] font-bold tracking-tight text-gray-950 sm:text-2xl">
               {config.title}
             </h2>
-            <span className="rounded-full bg-purple-100 px-2.5 py-1 text-xs font-semibold text-purple-800">
+            <span className="rounded-full bg-purple-100 px-2.5 py-1 text-[11px] font-bold text-[#4b2185]">
               {campaigns.length}
             </span>
           </div>
-
-          <p className="mt-2 text-sm text-gray-500">{config.description}</p>
+          <p className="mt-1 text-[13px] text-gray-500 sm:text-sm">
+            {config.description}
+          </p>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4 xl:grid-cols-5">
         {campaigns.slice(0, 10).map((campaign) => (
           <CampaignCard
             key={campaign.id}
             campaign={campaign}
             tag={config.tag}
+            referenceDate={referenceDate}
           />
         ))}
       </div>
@@ -392,42 +381,45 @@ export default async function CrowdfundingExplorePage({
 
   return (
     <main className="min-h-screen bg-[#faf9fc]">
-      <div className="mx-auto max-w-360 px-4 pb-20 pt-10 sm:px-6 lg:px-10">
-        <header className="overflow-hidden rounded-3xl bg-linear-to-br from-[#25104f] via-[#4b2185] to-[#7138a8] px-6 py-10 text-white sm:px-10 sm:py-14">
-          <div className="max-w-3xl">
-            <p className="text-sm font-semibold uppercase tracking-[0.2em] text-purple-200">
+      <div className="mx-auto max-w-360 px-4 pb-20 pt-6 sm:px-6 sm:pt-10 lg:px-10">
+        <header className="relative overflow-hidden rounded-3x1 bg-linear-to-br from-[#25104f] via-[#4b2185] to-[#7138a8] px-5 py-8 text-white sm:rounded-3xl sm:px-10 sm:py-14">
+          <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/10 blur-2xl" />
+          <div className="pointer-events-none absolute -bottom-20 left-1/3 h-56 w-56 rounded-full bg-purple-300/20 blur-3xl" />
+
+          <div className="relative max-w-3xl">
+            <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-purple-200 sm:text-sm">
               Tippified Crowdfunding
             </p>
 
-            <h1 className="mt-4 text-3xl font-bold leading-tight tracking-tight sm:text-5xl">
+            <h1 className="mt-3 font-[Bricolage_Grotesque] text-[28px] font-bold leading-[1.1] tracking-tight sm:mt-4 sm:text-5xl">
               Discover causes.
               <br />
               Support meaningful change.
             </h1>
 
-            <p className="mt-5 max-w-2xl text-sm leading-7 text-purple-100 sm:text-base">
+            <p className="mt-4 max-w-2xl text-[13px] leading-6 text-purple-100 sm:text-base sm:leading-7">
               Explore fundraising campaigns from individuals and organisations
               working to make a difference. Find a cause that matters to you and
               become part of its story.
             </p>
 
-            <div className="mt-8 border-t border-white/20 pt-5">
-              <p className="text-xs font-medium uppercase tracking-widest text-purple-200">
+            <div className="mt-6 border-t border-white/20 pt-4 sm:mt-8 sm:pt-5">
+              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-purple-200 sm:text-xs">
                 Today on Tippified
               </p>
-              <p className="mt-2 text-xl font-semibold sm:text-2xl">
+              <p className="mt-1.5 font-[Bricolage_Grotesque] text-lg font-bold sm:text-2xl">
                 {currentDate}
               </p>
             </div>
           </div>
         </header>
 
-        <section className="mt-10">
-          <div className="mb-4">
-            <h2 className="text-lg font-bold text-gray-900">
+        <section className="mt-8 sm:mt-10">
+          <div className="mb-3 sm:mb-4">
+            <h2 className="font-[Bricolage_Grotesque] text-[17px] font-bold text-gray-900 sm:text-lg">
               Explore by category
             </h2>
-            <p className="mt-1 text-sm text-gray-500">
+            <p className="mt-1 text-[13px] text-gray-500 sm:text-sm">
               Find campaigns supporting the causes you care about.
             </p>
           </div>
@@ -435,10 +427,10 @@ export default async function CrowdfundingExplorePage({
           <div className="flex flex-wrap gap-2">
             <Link
               href="/crowdfunding"
-              className={`rounded-full border px-4 py-2 text-sm font-medium transition ${
+              className={`rounded-full border px-3.5 py-2 text-[13px] font-semibold transition sm:px-4 sm:text-sm ${
                 !selectedCategory
-                  ? "border-purple-700 bg-purple-700 text-white"
-                  : "border-gray-200 bg-white text-gray-700 hover:border-purple-300 hover:text-purple-700"
+                  ? "border-[#4b2185] bg-[#4b2185] text-white shadow-[0_8px_20px_rgba(75,33,133,0.25)]"
+                  : "border-gray-200 bg-white text-gray-700 hover:border-purple-300 hover:text-[#4b2185]"
               }`}
             >
               All campaigns
@@ -450,10 +442,10 @@ export default async function CrowdfundingExplorePage({
                 href={`/crowdfunding?category=${encodeURIComponent(
                   category.slug,
                 )}`}
-                className={`rounded-full border px-4 py-2 text-sm font-medium transition ${
+                className={`rounded-full border px-3.5 py-2 text-[13px] font-semibold transition sm:px-4 sm:text-sm ${
                   selectedCategory === category.slug
-                    ? "border-purple-700 bg-purple-700 text-white"
-                    : "border-gray-200 bg-white text-gray-700 hover:border-purple-300 hover:text-purple-700"
+                    ? "border-[#4b2185] bg-[#4b2185] text-white shadow-[0_8px_20px_rgba(75,33,133,0.25)]"
+                    : "border-gray-200 bg-white text-gray-700 hover:border-purple-300 hover:text-[#4b2185]"
                 }`}
               >
                 {category.name}
@@ -463,8 +455,8 @@ export default async function CrowdfundingExplorePage({
         </section>
 
         {selectedCategory && (
-          <div className="mt-8 flex items-center justify-between rounded-xl border border-purple-100 bg-purple-50 px-4 py-3">
-            <p className="text-sm text-purple-900">
+          <div className="mt-6 flex items-center justify-between gap-3 rounded-2xl border border-purple-100 bg-purple-50 px-4 py-3 sm:mt-8">
+            <p className="text-[13px] text-purple-900 sm:text-sm">
               Showing campaigns in{" "}
               <strong>
                 {categories.find(
@@ -475,7 +467,7 @@ export default async function CrowdfundingExplorePage({
 
             <Link
               href="/crowdfunding"
-              className="text-sm font-semibold text-purple-700 hover:text-purple-900"
+              className="shrink-0 text-[13px] font-bold text-[#4b2185] hover:text-purple-900 sm:text-sm"
             >
               Clear filter
             </Link>
@@ -506,7 +498,7 @@ export default async function CrowdfundingExplorePage({
             {selectedCategory && (
               <Link
                 href="/crowdfunding"
-                className="mt-5 inline-flex rounded-xl bg-purple-700 px-5 py-3 text-sm font-semibold text-white hover:bg-purple-800"
+                className="mt-5 inline-flex rounded-xl bg-[#4b2185] px-5 py-3 text-sm font-semibold text-white hover:bg-[#7138a8]"
               >
                 Explore all campaigns
               </Link>
@@ -520,6 +512,7 @@ export default async function CrowdfundingExplorePage({
               key={config.key}
               config={config}
               campaigns={sections[config.key] ?? []}
+              referenceDate={exploreData?.date ?? null}
             />
           ))}
       </div>
