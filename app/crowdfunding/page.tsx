@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
-import { FiArrowUpRight, FiMapPin } from "react-icons/fi";
+import CampaignCard from "../components/CampaignCard";
 
 export const metadata: Metadata = {
   title: "Explore Fundraising Campaigns | Tippified",
@@ -155,26 +154,8 @@ async function getPublicCategories(): Promise<CampaignCategory[]> {
   }
 }
 
-function formatCurrency(amount: string, currency: string): string {
-  const numericAmount = Number(amount);
-
-  if (!Number.isFinite(numericAmount)) {
-    return `${currency} ${amount}`;
-  }
-
-  try {
-    return new Intl.NumberFormat("en-NG", {
-      style: "currency",
-      currency,
-      maximumFractionDigits: 0,
-    }).format(numericAmount);
-  } catch {
-    return `${currency} ${numericAmount.toLocaleString("en-NG")}`;
-  }
-}
-
 function formatCurrentDate(date: string | null): string {
-  const parsedDate = date ? new Date(date) : new Date();
+  if (!date) return "";
 
   return new Intl.DateTimeFormat("en-NG", {
     weekday: "long",
@@ -182,135 +163,7 @@ function formatCurrentDate(date: string | null): string {
     month: "long",
     year: "numeric",
     timeZone: "Africa/Lagos",
-  }).format(parsedDate);
-}
-
-function CampaignCard({
-  campaign,
-  tag,
-  referenceDate,
-}: {
-  campaign: ExploreCampaign;
-  tag: string;
-  referenceDate: string | null;
-}) {
-  const progress = Math.min(
-    100,
-    Math.max(0, campaign.progress_percentage || 0),
-  );
-
-  const daysLeft =
-    campaign.end_date && referenceDate
-      ? Math.max(
-          0,
-          Math.ceil(
-            (new Date(campaign.end_date).getTime() -
-              new Date(referenceDate).getTime()) /
-              (1000 * 60 * 60 * 24),
-          ),
-        )
-      : null;
-
-  return (
-    <article className="group relative flex h-full flex-col overflow-hidden rounded-[20px] border border-white/70 bg-white shadow-[0_8px_30px_rgba(37,16,79,0.08)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_40px_rgba(75,33,133,0.18)]">
-      <Link
-        href={`/campaign/${campaign.slug}`}
-        className="relative block aspect-4/3 overflow-hidden bg-purple-50"
-        aria-label={`View ${campaign.name} campaign`}
-      >
-        {campaign.banner_url ? (
-          <Image
-            src={campaign.banner_url}
-            alt={campaign.name}
-            fill
-            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
-            className="object-cover transition duration-500 group-hover:scale-[1.06]"
-          />
-        ) : (
-          <div className="flex h-full items-center justify-center bg-linear-to-br from-[#25104f] via-[#4b2185] to-[#7138a8]">
-            <span className="font-[Fredoka] text-4xl font-bold text-white/90">
-              T
-            </span>
-          </div>
-        )}
-
-        <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-black/45 via-black/0 to-black/10" />
-
-        <span className="absolute left-2.5 top-2.5 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[#4b2185] shadow-sm backdrop-blur">
-          {tag}
-        </span>
-
-        {daysLeft !== null && (
-          <span className="absolute bottom-2.5 right-2.5 rounded-full bg-black/55 px-2.5 py-1 text-[10px] font-semibold text-white backdrop-blur">
-            {daysLeft === 0 ? "Ending today" : `${daysLeft}d left`}
-          </span>
-        )}
-      </Link>
-
-      <div className="flex flex-1 flex-col px-3 pb-3 pt-2.5 sm:p-4 sm:pt-3">
-        {campaign.category && (
-          <span className="mb-1.5 w-fit text-[10px] font-bold uppercase tracking-[0.12em] text-[#7138a8] sm:text-[11px]">
-            {campaign.category.name}
-          </span>
-        )}
-
-        <Link href={`/campaign/${campaign.slug}`}>
-          <h3 className="line-clamp-2 min-h-10 font-[Bricolage_Grotesque] text-[13px] font-bold leading-tight text-gray-950 transition group-hover:text-[#4b2185] sm:min-h-11 sm:text-[15px]">
-            {campaign.name}
-          </h3>
-        </Link>
-
-        <p className="mt-1 line-clamp-2 hidden text-[12px] leading-5 text-gray-500 sm:block sm:text-[13px]">
-          {campaign.about}
-        </p>
-
-        {campaign.location && (
-          <p className="mt-1.5 flex items-center gap-1 truncate text-[11px] text-gray-500">
-            <FiMapPin className="shrink-0 text-[#7138a8]" />
-            {campaign.location}
-          </p>
-        )}
-
-        <div className="mt-3">
-          <div className="flex items-end justify-between gap-2">
-            <p className="font-[Bricolage_Grotesque] text-[13px] font-bold leading-none text-gray-950 sm:text-[15px]">
-              {formatCurrency(campaign.total_raised, campaign.currency)}
-            </p>
-            <p className="text-[10px] font-bold text-[#7138a8] sm:text-[11px]">
-              {progress.toFixed(0)}%
-            </p>
-          </div>
-
-          <div
-            className="mt-2 h-1.25 overflow-hidden rounded-full bg-purple-100"
-            role="progressbar"
-            aria-valuenow={progress}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label={`${progress.toFixed(0)} percent of target raised`}
-          >
-            <div
-              className="h-full rounded-full bg-linear-to-r from-[#4b2185] to-[#7138a8] transition-all"
-              style={{ width: `${progress}%` }}
-            />
-          </div>
-
-          <p className="mt-1.5 truncate text-[10px] text-gray-400 sm:text-[11px]">
-            of {formatCurrency(campaign.target_amount, campaign.currency)} goal
-          </p>
-        </div>
-
-        <div className="mt-3 flex items-center justify-between border-t border-purple-50 pt-2.5">
-          <span className="max-w-[70%] truncate text-[11px] font-semibold text-gray-700">
-            {campaign.organisation.name}
-          </span>
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#4b2185] text-white transition group-hover:bg-[#7138a8]">
-            <FiArrowUpRight className="text-[14px]" />
-          </span>
-        </div>
-      </div>
-    </article>
-  );
+  }).format(new Date(date));
 }
 
 function CampaignSection({
