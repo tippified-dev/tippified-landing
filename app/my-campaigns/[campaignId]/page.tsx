@@ -71,6 +71,23 @@ interface Beneficiary {
   is_default: boolean;
 }
 
+type PlacementType = "featured" | "urgent" | "critical";
+
+interface CampaignPlacementResponse {
+  success: boolean;
+  placement?: {
+    id: number;
+    campaign_id: number;
+    placement_type: PlacementType;
+    status: string;
+    rejection_reason: string | null;
+    starts_at: string | null;
+    expires_at: string | null;
+    cooldown_until: string | null;
+  };
+  message?: string;
+}
+
 interface PayoutAllocation {
   id: number;
   allocation_percentage: string;
@@ -249,6 +266,11 @@ export default function CampaignDetailsPage() {
   const [announcement, setAnnouncement] = useState<CampaignAnnouncement | null>(
     null,
   );
+  const [placementRequestLoading, setPlacementRequestLoading] =
+    useState<PlacementType | null>(null);
+
+  const [placementRequestError, setPlacementRequestError] = useState("");
+  const [placementRequestSuccess, setPlacementRequestSuccess] = useState("");
 
   const [announcementMessage, setAnnouncementMessage] = useState("");
   const [announcementLoading, setAnnouncementLoading] = useState(false);
@@ -416,6 +438,86 @@ export default function CampaignDetailsPage() {
       );
     } finally {
       setAnnouncementSaving(false);
+    }
+  };
+
+  const handlePlacementRequest = async (placementType: PlacementType) => {
+    if (!campaignId || !campaign) return;
+
+    try {
+      setPlacementRequestLoading(placementType);
+      setPlacementRequestError("");
+      setPlacementRequestSuccess("");
+
+      // Obtain the CSRF token
+      const csrfResponse = await fetch(
+        `${API_BASE_URL}/api/crowdfunding/csrf/`,
+        {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+        },
+      );
+
+      const csrfData = (await csrfResponse.json()) as {
+        csrfToken?: unknown;
+      };
+
+      if (!csrfResponse.ok || typeof csrfData.csrfToken !== "string") {
+        throw new Error("Unable to obtain CSRF protection token.");
+      }
+
+      // Submit the placement request
+      const response = await fetch(
+        `${API_BASE_URL}/api/crowdfunding/campaigns/placement-request/`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfData.csrfToken,
+          },
+          body: JSON.stringify({
+            campaign_id: campaign.id,
+            placement_type: placementType,
+          }),
+        },
+      );
+
+      const data = (await response.json()) as CampaignPlacementResponse;
+
+      if (!response.ok || !data.success || !data.placement) {
+        throw new Error(
+          data.message || "Unable to submit your placement request.",
+        );
+      }
+
+      if (data.placement.status === "rejected") {
+        setPlacementRequestError(
+          data.placement.rejection_reason ||
+            "This campaign does not currently meet the requirements for this placement.",
+        );
+        return;
+      }
+
+      if (data.placement.status === "approved") {
+        setPlacementRequestSuccess(
+          `Your ${placementType} placement request has been approved.`,
+        );
+        return;
+      }
+
+      setPlacementRequestSuccess(
+        `Your ${placementType} placement request has been submitted successfully.`,
+      );
+    } catch (err: unknown) {
+      setPlacementRequestError(
+        err instanceof Error
+          ? err.message
+          : "Something went wrong while submitting your placement request.",
+      );
+    } finally {
+      setPlacementRequestLoading(null);
     }
   };
 
@@ -706,6 +808,127 @@ export default function CampaignDetailsPage() {
               )}
             </section>
           )}
+
+        {/* Campaign Placement Requests */}
+        {campaign.status.value === "active" && (
+          <SectionCard
+            title="Boost your campaign's visibility"
+            subtitle="Request additional exposure for your campaign on Tippified."
+            icon={FiTarget}
+          >
+            <div className="space-y-6">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                {/* Featured */}
+                <div className="flex flex-col rounded-2xl border border-purple-200 bg-purple-50/60 p-5">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-purple-100 text-purple-700">
+                    <FiCheckCircle size={20} />
+                  </div>
+
+                  <h3 className="mt-4 text-lg font-bold text-gray-900">
+                    Featured
+                  </h3>
+
+                  <p className="mt-2 flex-1 text-sm leading-6 text-gray-600">
+                    Give your campaign additional visibility in the Featured
+                    section of Explore.
+                  </p>
+
+                  <button
+                    type="button"
+                    onClick={() => handlePlacementRequest("featured")}
+                    disabled={placementRequestLoading !== null}
+                    className="mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-purple-700 px-4 text-sm font-bold text-white transition hover:bg-purple-800 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {placementRequestLoading === "featured"
+                      ? "Submitting..."
+                      : "Request Featured"}
+                  </button>
+                </div>
+
+                {/* Urgent */}
+                <div className="flex flex-col rounded-2xl border border-orange-200 bg-orange-50/50 p-5">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-orange-100 text-orange-700">
+                    <FiClock size={20} />
+                  </div>
+
+                  <h3 className="mt-4 text-lg font-bold text-gray-900">
+                    Urgent
+                  </h3>
+
+                  <p className="mt-2 flex-1 text-sm leading-6 text-gray-600">
+                    Highlight your campaign when its fundraising deadline is
+                    approaching and support is still needed.
+                  </p>
+
+                  <button
+                    type="button"
+                    onClick={() => handlePlacementRequest("urgent")}
+                    disabled={placementRequestLoading !== null}
+                    className="mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-orange-600 px-4 text-sm font-bold text-white transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {placementRequestLoading === "urgent"
+                      ? "Submitting..."
+                      : "Request Urgent"}
+                  </button>
+                </div>
+
+                {/* Critical */}
+                <div className="flex flex-col rounded-2xl border border-red-200 bg-red-50/50 p-5">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-red-100 text-red-700">
+                    <FiAlertCircle size={20} />
+                  </div>
+
+                  <h3 className="mt-4 text-lg font-bold text-gray-900">
+                    Critical
+                  </h3>
+
+                  <p className="mt-2 flex-1 text-sm leading-6 text-gray-600">
+                    Bring attention to a time-sensitive campaign with an
+                    immediate and pressing fundraising need.
+                  </p>
+
+                  <button
+                    type="button"
+                    onClick={() => handlePlacementRequest("critical")}
+                    disabled={placementRequestLoading !== null}
+                    className="mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-red-600 px-4 text-sm font-bold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {placementRequestLoading === "critical"
+                      ? "Submitting..."
+                      : "Request Critical"}
+                  </button>
+                </div>
+              </div>
+
+              {/* Explanatory note */}
+              <div className="flex gap-3 rounded-xl border border-gray-200 bg-gray-50 p-4">
+                <FiShield className="mt-0.5 shrink-0 text-gray-500" size={18} />
+
+                <p className="text-sm leading-6 text-gray-600">
+                  Placement requests are automatically assessed against campaign
+                  eligibility requirements and available spaces. Submitting a
+                  request does not guarantee approval. Only one placement can be
+                  active on a campaign at a time.
+                </p>
+              </div>
+
+              {/* Feedback */}
+              {placementRequestError && (
+                <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm leading-6 text-red-700">
+                  <FiAlertCircle className="mt-0.5 shrink-0" size={18} />
+                  <p>{placementRequestError}</p>
+                </div>
+              )}
+
+              {placementRequestSuccess && (
+                <div className="flex items-start gap-3 rounded-xl border border-green-200 bg-green-50 p-4 text-sm leading-6 text-green-700">
+                  <FiCheckCircle className="mt-0.5 shrink-0" size={18} />
+                  <p>{placementRequestSuccess}</p>
+                </div>
+              )}
+            </div>
+          </SectionCard>
+        )}
 
         {/* CAMPAIGN ANNOUNCEMENT */}
         <section className="rounded-2xl border border-purple-100 bg-white p-5 shadow-sm sm:p-6">
