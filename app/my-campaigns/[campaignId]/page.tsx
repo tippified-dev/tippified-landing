@@ -504,7 +504,7 @@ export default function CampaignDetailsPage() {
 
       if (placement.status === "rejected") {
         setPlacementRequestError(
-          `Backend response: ${status}. ${
+          `${status}. ${
             placement.rejection_reason ||
             data.message ||
             "Your campaign does not currently qualify for this placement."
