@@ -4,7 +4,7 @@ import CampaignActivity from "@/app/components/crowdfunding/CampaignActivity";
 import CampaignComments from "@/app/components/crowdfunding/CampaignComments";
 import Image from "next/image";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   FiAlertCircle,
@@ -18,10 +18,13 @@ import {
   FiFileText,
   FiMapPin,
   FiMessageCircle,
+  FiPause,
   FiPhone,
+  FiPlay,
   FiSend,
   FiShield,
   FiTarget,
+  FiTrash2,
   FiUsers,
 } from "react-icons/fi";
 import { bricolage, fredoka } from "../../font";
@@ -160,6 +163,9 @@ interface CampaignDetails {
 
   allow_public_sharing: boolean;
   is_featured: boolean;
+  is_paused: boolean;
+  paused_at: string | null;
+  is_deleted: boolean;
 }
 
 interface CampaignDetailsResponse {
@@ -258,6 +264,15 @@ export default function CampaignDetailsPage() {
   const params = useParams<{ campaignId: string }>();
   const campaignId = params.campaignId;
 
+  const router = useRouter();
+
+  const [campaignActionLoading, setCampaignActionLoading] = useState<
+    "pause" | "resume" | "delete" | null
+  >(null);
+
+  const [campaignActionError, setCampaignActionError] = useState("");
+  const [campaignActionSuccess, setCampaignActionSuccess] = useState("");
+
   const [campaign, setCampaign] = useState<CampaignDetails | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -282,6 +297,7 @@ export default function CampaignDetailsPage() {
   const [announcementSaving, setAnnouncementSaving] = useState(false);
   const [announcementError, setAnnouncementError] = useState("");
   const [announcementSuccess, setAnnouncementSuccess] = useState("");
+  const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
 
   useEffect(() => {
     if (!campaignId) return;
@@ -443,6 +459,148 @@ export default function CampaignDetailsPage() {
       );
     } finally {
       setAnnouncementSaving(false);
+    }
+  };
+
+  const handleCampaignPause = async (action: "pause" | "resume") => {
+    if (!campaign) return;
+
+    try {
+      setCampaignActionLoading(action);
+      setCampaignActionError("");
+      setCampaignActionSuccess("");
+
+      const csrfResponse = await fetch(
+        `${API_BASE_URL}/api/crowdfunding/csrf/`,
+        {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+        },
+      );
+
+      const csrfData = (await csrfResponse.json()) as {
+        csrfToken?: unknown;
+      };
+
+      if (!csrfResponse.ok || typeof csrfData.csrfToken !== "string") {
+        throw new Error("Unable to obtain CSRF protection token.");
+      }
+
+      const response = await fetch(
+        `${API_BASE_URL}/api/crowdfunding/campaigns/pause/`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfData.csrfToken,
+          },
+          body: JSON.stringify({
+            campaign_id: campaign.id,
+            action,
+          }),
+        },
+      );
+
+      const data = (await response.json()) as {
+        success: boolean;
+        detail?: string;
+        campaign?: {
+          id: number;
+          is_paused: boolean;
+          paused_at: string | null;
+        };
+      };
+
+      if (!response.ok || !data.success || !data.campaign) {
+        throw new Error(data.detail || "Unable to update campaign status.");
+      }
+
+      setCampaign((current) =>
+        current
+          ? {
+              ...current,
+              is_paused: data.campaign!.is_paused,
+              paused_at: data.campaign!.paused_at,
+            }
+          : current,
+      );
+
+      setCampaignActionSuccess(
+        data.detail ||
+          (action === "pause"
+            ? "Campaign paused successfully."
+            : "Campaign resumed successfully."),
+      );
+    } catch (err: unknown) {
+      setCampaignActionError(
+        err instanceof Error
+          ? err.message
+          : "Unable to update campaign status.",
+      );
+    } finally {
+      setCampaignActionLoading(null);
+    }
+  };
+
+  const handleCampaignDelete = async () => {
+    if (!campaign) return;
+
+    try {
+      setCampaignActionLoading("delete");
+      setCampaignActionError("");
+      setCampaignActionSuccess("");
+
+      const csrfResponse = await fetch(
+        `${API_BASE_URL}/api/crowdfunding/csrf/`,
+        {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+        },
+      );
+
+      const csrfData = (await csrfResponse.json()) as {
+        csrfToken?: unknown;
+      };
+
+      if (!csrfResponse.ok || typeof csrfData.csrfToken !== "string") {
+        throw new Error("Unable to obtain CSRF protection token.");
+      }
+
+      const response = await fetch(
+        `${API_BASE_URL}/api/crowdfunding/campaigns/delete/`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfData.csrfToken,
+          },
+          body: JSON.stringify({
+            campaign_id: campaign.id,
+          }),
+        },
+      );
+
+      const data = (await response.json()) as {
+        success: boolean;
+        detail?: string;
+      };
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.detail || "Unable to delete campaign.");
+      }
+
+      setShowDeleteConfirmation(false);
+      router.push("/my-campaigns");
+    } catch (err: unknown) {
+      setCampaignActionError(
+        err instanceof Error ? err.message : "Unable to delete campaign.",
+      );
+    } finally {
+      setCampaignActionLoading(null);
     }
   };
 
@@ -656,22 +814,17 @@ export default function CampaignDetailsPage() {
         {/* HEADER */}
         <div className="mb-8 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="inline-flex items-center gap-2 rounded-full bg-purple-100 px-4 py-2 text-[13px] font-bold text-purple-800">
-                <span className="h-1.5 w-1.5 rounded-full bg-current" />
-                {campaign.status.label}
-              </span>
-              {campaign.is_featured && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-4 py-2 text-[13px] font-bold text-amber-800">
-                  Featured
-                </span>
-              )}
-              {campaign.category && (
-                <span className="inline-flex rounded-full border border-gray-200 bg-white px-4 py-2 text-[13px] font-bold text-gray-700">
-                  {campaign.category.name}
-                </span>
-              )}
-            </div>
+            <span
+              className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${
+                campaign.is_paused
+                  ? "border border-amber-500/20 bg-amber-500/10 text-amber-300"
+                  : campaign.status.value === "active"
+                    ? "border border-emerald-500/20 bg-emerald-500/10 text-emerald-400"
+                    : "border border-white/10 bg-white/5 text-gray-300"
+              }`}
+            >
+              {campaign.is_paused ? "PAUSED" : campaign.status.label}
+            </span>
 
             <h1
               className={`${fredoka.className} mt-4 text-[34px] font-bold leading-[1.1] tracking-tight text-gray-900 md:text-[42px]`}
@@ -1484,6 +1637,150 @@ export default function CampaignDetailsPage() {
                 <InformationRow label="Status" value={campaign.status.label} />
               </div>
             </section>
+
+            {/* Red Zone */}
+            <div className="mt-6 rounded-2xl border border-red-500/20 bg-red-500/0.3 p-5">
+              <div className="flex items-center gap-2">
+                <FiTrash2 className="text-red-400" size={18} />
+                <h3 className="text-base font-semibold text-white">Red Zone</h3>
+              </div>
+
+              <p className="mt-2 text-sm leading-6 text-gray-400">
+                Manage campaign availability or permanently remove this campaign
+                from public view.
+              </p>
+
+              {campaign?.is_paused && (
+                <div className="mt-4 rounded-lg border border-amber-500/20 bg-amber-500/10 px-3 py-2">
+                  <p className="text-xs font-semibold tracking-wide text-amber-300">
+                    CAMPAIGN PAUSED
+                  </p>
+                  <p className="mt-1 text-xs text-gray-400">
+                    Contributions are currently disabled.
+                  </p>
+                </div>
+              )}
+
+              {campaign?.status.value === "active" && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleCampaignPause(campaign.is_paused ? "resume" : "pause")
+                  }
+                  disabled={campaignActionLoading !== null}
+                  className={`mt-5 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                    campaign.is_paused
+                      ? "bg-emerald-600 text-white hover:bg-emerald-700"
+                      : "border border-amber-500/30 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20"
+                  }`}
+                >
+                  {campaignActionLoading === "pause" ||
+                  campaignActionLoading === "resume" ? (
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-current/30 border-t-current" />
+                  ) : campaign.is_paused ? (
+                    <FiPlay size={16} />
+                  ) : (
+                    <FiPause size={16} />
+                  )}
+
+                  {campaignActionLoading === "pause"
+                    ? "Pausing..."
+                    : campaignActionLoading === "resume"
+                      ? "Resuming..."
+                      : campaign.is_paused
+                        ? "Resume contributions"
+                        : "Pause contributions"}
+                </button>
+              )}
+
+              {campaignActionError && (
+                <p className="mt-3 text-sm text-red-400">
+                  {campaignActionError}
+                </p>
+              )}
+
+              {campaignActionSuccess && (
+                <p className="mt-3 text-sm text-emerald-400">
+                  {campaignActionSuccess}
+                </p>
+              )}
+
+              <div className="my-5 border-t border-red-500/10" />
+
+              <p className="text-xs leading-5 text-gray-500">
+                Deleting this campaign removes it from public view. Existing
+                contributions and financial records will remain preserved.
+              </p>
+
+              <button
+                type="button"
+                onClick={() => setShowDeleteConfirmation(true)}
+                disabled={campaignActionLoading !== null}
+                className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-400 transition hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <FiTrash2 size={16} />
+                Delete campaign
+              </button>
+            </div>
+
+            {showDeleteConfirmation && (
+              <div className="fixed inset-0 z-100 flex items-center justify-center bg-black/60 px-4 backdrop-blur-sm">
+                <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#171323] p-6 shadow-2xl">
+                  <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-full bg-red-500/10 text-red-400">
+                    <FiTrash2 size={22} />
+                  </div>
+
+                  <h2 className="text-xl font-semibold text-white">
+                    Delete campaign?
+                  </h2>
+
+                  <p className="mt-3 text-sm leading-6 text-gray-400">
+                    Are you sure you want to delete{" "}
+                    <span className="font-semibold text-white">
+                      {campaign?.name}
+                    </span>
+                    ? It will be removed from public view.
+                  </p>
+
+                  <div className="mt-4 rounded-xl border border-red-500/20 bg-red-500/5 p-3">
+                    <p className="text-xs leading-5 text-red-300">
+                      This action cannot be undone. Existing contributions and
+                      financial records will be preserved.
+                    </p>
+                  </div>
+
+                  <div className="mt-7 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setShowDeleteConfirmation(false)}
+                      disabled={campaignActionLoading === "delete"}
+                      className="rounded-xl border border-white/10 px-5 py-3 text-sm font-medium text-gray-300 transition hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      Cancel
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleCampaignDelete}
+                      disabled={campaignActionLoading === "delete"}
+                      className="flex items-center justify-center gap-2 rounded-xl bg-red-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {campaignActionLoading === "delete" ? (
+                        <>
+                          <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                          Deleting...
+                        </>
+                      ) : (
+                        <>
+                          <FiTrash2 size={16} />
+                          Delete campaign
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {activeArrangement && (
               <section className="rounded-3x1 border border-green-200 bg-green-50 p-6">
