@@ -266,8 +266,13 @@ export default function CampaignDetailsPage() {
   const [announcement, setAnnouncement] = useState<CampaignAnnouncement | null>(
     null,
   );
-  const [placementRequestLoading, setPlacementRequestLoading] =
-    useState<PlacementType | null>(null);
+  const [placementRequestLoading, setPlacementRequestLoading] = useState<
+    Record<PlacementType, boolean>
+  >({
+    featured: false,
+    urgent: false,
+    critical: false,
+  });
 
   const [placementRequestError, setPlacementRequestError] = useState("");
   const [placementRequestSuccess, setPlacementRequestSuccess] = useState("");
@@ -445,11 +450,14 @@ export default function CampaignDetailsPage() {
     if (!campaignId || !campaign) return;
 
     try {
-      setPlacementRequestLoading(placementType);
+      setPlacementRequestLoading((current) => ({
+        ...current,
+        [placementType]: true,
+      }));
+
       setPlacementRequestError("");
       setPlacementRequestSuccess("");
 
-      // Obtain the CSRF token
       const csrfResponse = await fetch(
         `${API_BASE_URL}/api/crowdfunding/csrf/`,
         {
@@ -467,7 +475,6 @@ export default function CampaignDetailsPage() {
         throw new Error("Unable to obtain CSRF protection token.");
       }
 
-      // Submit the placement request
       const response = await fetch(
         `${API_BASE_URL}/api/crowdfunding/campaigns/placement-request/`,
         {
@@ -492,32 +499,38 @@ export default function CampaignDetailsPage() {
         );
       }
 
-      if (data.placement.status === "rejected") {
+      const placement = data.placement;
+      const status = formatLabel(placement.status);
+
+      if (placement.status === "rejected") {
         setPlacementRequestError(
-          data.placement.rejection_reason ||
-            "This campaign does not currently meet the requirements for this placement.",
+          `Backend response: ${status}. ${
+            placement.rejection_reason ||
+            data.message ||
+            "Your campaign does not currently qualify for this placement."
+          }`,
         );
         return;
       }
 
-      if (data.placement.status === "approved") {
-        setPlacementRequestSuccess(
-          `Your ${placementType} placement request has been approved.`,
-        );
-        return;
-      }
+      const expiryMessage = placement.expires_at
+        ? ` Placement expires on ${formatDate(placement.expires_at)}.`
+        : "";
 
       setPlacementRequestSuccess(
-        `Your ${placementType} placement request has been submitted successfully.`,
+        `${data.message || `Your ${placementType} placement request was processed.`} Status: ${status}.${expiryMessage}`,
       );
     } catch (err: unknown) {
       setPlacementRequestError(
         err instanceof Error
           ? err.message
-          : "Something went wrong while submitting your placement request.",
+          : "Something went wrong while submitting your request.",
       );
     } finally {
-      setPlacementRequestLoading(null);
+      setPlacementRequestLoading((current) => ({
+        ...current,
+        [placementType]: false,
+      }));
     }
   };
 
@@ -810,119 +823,76 @@ export default function CampaignDetailsPage() {
           )}
 
         {/* Campaign Placement Requests */}
+        {/* Campaign Placement Requests */}
         {campaign.status.value === "active" && (
           <SectionCard
-            title="Boost your campaign's visibility"
-            subtitle="Request additional exposure for your campaign on Tippified."
+            title="Campaign visibility"
+            subtitle="Request additional exposure for your campaign."
             icon={FiTarget}
           >
-            <div className="space-y-6">
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                {/* Featured */}
-                <div className="flex flex-col rounded-2xl border border-purple-200 bg-purple-50/60 p-5">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-purple-100 text-purple-700">
-                    <FiCheckCircle size={20} />
-                  </div>
+            <div className="space-y-4">
+              <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                <button
+                  type="button"
+                  onClick={() => handlePlacementRequest("featured")}
+                  disabled={placementRequestLoading.featured}
+                  className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-purple-200 bg-purple-50 px-2 text-xs font-bold text-purple-800 transition hover:border-purple-400 hover:bg-purple-100 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+                >
+                  {placementRequestLoading.featured ? (
+                    <FiClock className="animate-spin" size={15} />
+                  ) : (
+                    <FiCheckCircle size={15} />
+                  )}
+                  Featured
+                </button>
 
-                  <h3 className="mt-4 text-lg font-bold text-gray-900">
-                    Featured
-                  </h3>
+                <button
+                  type="button"
+                  onClick={() => handlePlacementRequest("urgent")}
+                  disabled={placementRequestLoading.urgent}
+                  className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-orange-200 bg-orange-50 px-2 text-xs font-bold text-orange-800 transition hover:border-orange-400 hover:bg-orange-100 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+                >
+                  {placementRequestLoading.urgent ? (
+                    <FiClock className="animate-spin" size={15} />
+                  ) : (
+                    <FiAlertCircle size={15} />
+                  )}
+                  Urgent
+                </button>
 
-                  <p className="mt-2 flex-1 text-sm leading-6 text-gray-600">
-                    Give your campaign additional visibility in the Featured
-                    section of Explore.
-                  </p>
-
-                  <button
-                    type="button"
-                    onClick={() => handlePlacementRequest("featured")}
-                    disabled={placementRequestLoading !== null}
-                    className="mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-purple-700 px-4 text-sm font-bold text-white transition hover:bg-purple-800 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {placementRequestLoading === "featured"
-                      ? "Submitting..."
-                      : "Request Featured"}
-                  </button>
-                </div>
-
-                {/* Urgent */}
-                <div className="flex flex-col rounded-2xl border border-orange-200 bg-orange-50/50 p-5">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-orange-100 text-orange-700">
-                    <FiClock size={20} />
-                  </div>
-
-                  <h3 className="mt-4 text-lg font-bold text-gray-900">
-                    Urgent
-                  </h3>
-
-                  <p className="mt-2 flex-1 text-sm leading-6 text-gray-600">
-                    Highlight your campaign when its fundraising deadline is
-                    approaching and support is still needed.
-                  </p>
-
-                  <button
-                    type="button"
-                    onClick={() => handlePlacementRequest("urgent")}
-                    disabled={placementRequestLoading !== null}
-                    className="mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-orange-600 px-4 text-sm font-bold text-white transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {placementRequestLoading === "urgent"
-                      ? "Submitting..."
-                      : "Request Urgent"}
-                  </button>
-                </div>
-
-                {/* Critical */}
-                <div className="flex flex-col rounded-2xl border border-red-200 bg-red-50/50 p-5">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-red-100 text-red-700">
-                    <FiAlertCircle size={20} />
-                  </div>
-
-                  <h3 className="mt-4 text-lg font-bold text-gray-900">
-                    Critical
-                  </h3>
-
-                  <p className="mt-2 flex-1 text-sm leading-6 text-gray-600">
-                    Bring attention to a time-sensitive campaign with an
-                    immediate and pressing fundraising need.
-                  </p>
-
-                  <button
-                    type="button"
-                    onClick={() => handlePlacementRequest("critical")}
-                    disabled={placementRequestLoading !== null}
-                    className="mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-red-600 px-4 text-sm font-bold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {placementRequestLoading === "critical"
-                      ? "Submitting..."
-                      : "Request Critical"}
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => handlePlacementRequest("critical")}
+                  disabled={placementRequestLoading.critical}
+                  className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-2 text-xs font-bold text-red-800 transition hover:border-red-400 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+                >
+                  {placementRequestLoading.critical ? (
+                    <FiClock className="animate-spin" size={15} />
+                  ) : (
+                    <FiAlertCircle size={15} />
+                  )}
+                  Critical
+                </button>
               </div>
 
-              {/* Explanatory note */}
-              <div className="flex gap-3 rounded-xl border border-gray-200 bg-gray-50 p-4">
-                <FiShield className="mt-0.5 shrink-0 text-gray-500" size={18} />
+              <p className="text-xs leading-5 text-gray-500">
+                Featured increases campaign visibility. Urgent highlights
+                approaching deadlines, while Critical highlights immediate
+                fundraising needs. Requests are assessed against eligibility
+                requirements and available placement spaces. Approval is not
+                guaranteed, and only one placement can be active per campaign.
+              </p>
 
-                <p className="text-sm leading-6 text-gray-600">
-                  Placement requests are automatically assessed against campaign
-                  eligibility requirements and available spaces. Submitting a
-                  request does not guarantee approval. Only one placement can be
-                  active on a campaign at a time.
-                </p>
-              </div>
-
-              {/* Feedback */}
               {placementRequestError && (
-                <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm leading-6 text-red-700">
-                  <FiAlertCircle className="mt-0.5 shrink-0" size={18} />
+                <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm leading-5 text-red-700">
+                  <FiAlertCircle className="mt-0.5 shrink-0" size={16} />
                   <p>{placementRequestError}</p>
                 </div>
               )}
 
               {placementRequestSuccess && (
-                <div className="flex items-start gap-3 rounded-xl border border-green-200 bg-green-50 p-4 text-sm leading-6 text-green-700">
-                  <FiCheckCircle className="mt-0.5 shrink-0" size={18} />
+                <div className="flex items-start gap-2 rounded-lg border border-green-200 bg-green-50 px-3 py-2.5 text-sm leading-5 text-green-700">
+                  <FiCheckCircle className="mt-0.5 shrink-0" size={16} />
                   <p>{placementRequestSuccess}</p>
                 </div>
               )}
