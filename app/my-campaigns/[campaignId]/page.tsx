@@ -324,6 +324,8 @@ export default function CampaignDetailsPage() {
           );
         }
 
+        console.log("campaign dates from api:", data.campaign.dates);
+
         console.log("Campaign details after refresh:", {
           status: data.campaign.status,
           is_paused: data.campaign.is_paused,
