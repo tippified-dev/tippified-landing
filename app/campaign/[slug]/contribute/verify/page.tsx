@@ -663,9 +663,9 @@ ${shareUrl}`;
                     </button>
 
                     <p className="mt-3 text-xs leading-5 text-gray-500">
-                      Your phone&apos;s sharing options will open where
-                      supported. Choose Instagram, TikTok, Snapchat or another
-                      available app.
+                      Your phone sharing options will open where supported.
+                      Choose Instagram, TikTok, Snapchat or another available
+                      app.
                     </p>
                   </div>
 
