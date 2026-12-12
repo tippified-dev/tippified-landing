@@ -1,6 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import {
+  FiArrowLeft,
+  FiArrowRight,
+  FiChevronDown,
+  FiChevronUp,
+  FiMessageCircle,
+  FiRefreshCw,
+  FiX,
+} from "react-icons/fi";
+import { bricolage, fredoka } from "../../font";
 
 interface CampaignCommentItem {
   id: number;
@@ -17,14 +27,8 @@ interface CampaignCommentItem {
 
 interface CommentsResponse {
   success: boolean;
-  campaign: {
-    id: number;
-    name: string;
-    slug: string;
-  };
-  summary: {
-    total_comments: number;
-  };
+  campaign: { id: number; name: string; slug: string };
+  summary: { total_comments: number };
   comments: CampaignCommentItem[];
   pagination: {
     current_page: number;
@@ -45,11 +49,7 @@ const API_BASE_URL = "https://api.tippified.com";
 
 function formatCommentDate(value: string) {
   const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return "Date unavailable";
-  }
-
+  if (Number.isNaN(date.getTime())) return "Date unavailable";
   return date.toLocaleString("en-NG", {
     day: "numeric",
     month: "short",
@@ -59,49 +59,72 @@ function formatCommentDate(value: string) {
   });
 }
 
+function getInitials(name: string) {
+  const cleaned = name.trim();
+  if (!cleaned) return "?";
+  const parts = cleaned.split(" ").filter(Boolean);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[1][0]).toUpperCase();
+}
+
 function CommentCard({ comment }: { comment: CampaignCommentItem }) {
   const isReply = comment.parent_id !== null;
-
   return (
-    <article className={`p-5 ${isReply ? "bg-gray-50/70 pl-8 sm:pl-12" : ""}`}>
-      <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-start">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="font-semibold text-gray-900">
-              {comment.contributor.name}
-            </h3>
-
-            {comment.contributor.is_anonymous && (
-              <span className="rounded-full bg-gray-100 px-2 py-1 text-[10px] font-semibold text-gray-600">
-                Anonymous
-              </span>
-            )}
-
-            {isReply && (
-              <span className="rounded-full bg-blue-50 px-2 py-1 text-[10px] font-semibold text-blue-700">
-                Reply
-              </span>
-            )}
-          </div>
-
-          <p className="mt-1 text-xs text-gray-400">
-            {formatCommentDate(comment.created_at)}
-          </p>
-        </div>
-
-        <span className="text-xs text-gray-400">Comment #{comment.id}</span>
+    <article
+      className={`flex gap-3 p-5 sm:p-6 ${
+        isReply ? "ml-4 border-l-2 border-purple-200 pl-4 sm:ml-10 sm:pl-5" : ""
+      }`}
+    >
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-purple-50 text-[13px] font-bold text-purple-700 ring-1 ring-purple-100">
+        {getInitials(comment.contributor.name)}
       </div>
-
-      <p className="mt-4 whitespace-pre-wrap wrap-break-words text-base leading-7 text-gray-700">
-        {comment.message}
-      </p>
-
-      {isReply && (
-        <p className="mt-3 text-xs text-gray-400">
-          Reply to comment #{comment.parent_id}
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <h3
+            className={`${fredoka.className} text-[15px] font-bold leading-5 text-zinc-900`}
+          >
+            {comment.contributor.name}
+          </h3>
+          {comment.contributor.is_anonymous && (
+            <span className="rounded-full bg-purple-50 px-2 py-0.5 text-[11px] font-bold text-purple-700">
+              Anonymous
+            </span>
+          )}
+          {isReply && (
+            <span className="rounded-full border border-purple-100 px-2 py-0.5 text-[11px] font-bold text-purple-700">
+              Reply
+            </span>
+          )}
+          <span className="text-[12px] text-zinc-400">
+            • {formatCommentDate(comment.created_at)}
+          </span>
+        </div>
+        <p className="mt-2 whitespace-pre-wrap wrap-break-words text-[14px] leading-6 text-zinc-600">
+          {comment.message}
         </p>
-      )}
+        <p className="mt-2 text-[12px] text-zinc-400">
+          {isReply ? `Reply to comment #${comment.parent_id} • ` : ""}Comment #
+          {comment.id}
+        </p>
+      </div>
     </article>
+  );
+}
+
+function Skeleton() {
+  return (
+    <div className="space-y-0">
+      {[0, 1, 2].map((index) => (
+        <div key={index} className="flex gap-3 p-5">
+          <div className="h-10 w-10 shrink-0 animate-pulse rounded-full bg-purple-100" />
+          <div className="flex-1">
+            <div className="h-3.5 w-32 animate-pulse rounded-full bg-purple-100" />
+            <div className="mt-3 h-3.5 w-full animate-pulse rounded-full bg-purple-50" />
+            <div className="mt-2 h-3.5 w-3/4 animate-pulse rounded-full bg-purple-50" />
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -113,39 +136,26 @@ export default function CampaignComments({
   const [previewComments, setPreviewComments] = useState<CampaignCommentItem[]>(
     [],
   );
-
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
-
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
 
   const fetchComments = useCallback(
     async (requestedPage: number, background = false) => {
-      if (background) {
-        setRefreshing(true);
-      } else {
-        setLoading(true);
-      }
-
+      if (background) setRefreshing(true);
+      else setLoading(true);
       setError("");
-
       try {
         const response = await fetch(
           `${API_BASE_URL}/api/crowdfunding/my-campaigns/${campaignId}/comments/?page=${requestedPage}&page_size=5`,
-          {
-            method: "GET",
-            credentials: "include",
-            cache: "no-store",
-          },
+          { method: "GET", credentials: "include", cache: "no-store" },
         );
-
         const result = (await response.json()) as
           | CommentsResponse
           | { success: false; message?: string };
-
         if (!response.ok) {
           throw new Error(
             "message" in result && result.message
@@ -153,16 +163,10 @@ export default function CampaignComments({
               : "Unable to load campaign comments.",
           );
         }
-
         const commentsData = result as CommentsResponse;
-
         setData(commentsData);
         setPage(commentsData.pagination.current_page);
-
-        // Keep the dashboard preview on the first page.
-        if (requestedPage === 1) {
-          setPreviewComments(commentsData.comments);
-        }
+        if (requestedPage === 1) setPreviewComments(commentsData.comments);
       } catch (err: unknown) {
         setError(
           err instanceof Error
@@ -184,17 +188,12 @@ export default function CampaignComments({
   // Live comment updates.
   useEffect(() => {
     if (!campaignSlug) return;
-
     const socket = new WebSocket(
-      `wss://api.tippified.com/ws/crowdfunding/${encodeURIComponent(
-        campaignSlug,
-      )}/`,
+      `wss://api.tippified.com/ws/crowdfunding/${encodeURIComponent(campaignSlug)}/`,
     );
-
     socket.onmessage = (message) => {
       try {
         const payload: unknown = JSON.parse(message.data);
-
         if (
           typeof payload === "object" &&
           payload !== null &&
@@ -207,11 +206,9 @@ export default function CampaignComments({
         console.error("Failed to process campaign comment event:", err);
       }
     };
-
     socket.onerror = (err) => {
       console.error("Campaign comments WebSocket error:", err);
     };
-
     return () => {
       socket.close();
     };
@@ -220,17 +217,14 @@ export default function CampaignComments({
   // Close the modal with Escape and prevent background scrolling.
   useEffect(() => {
     if (!isModalOpen) return;
-
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setIsModalOpen(false);
         setIsCollapsed(false);
       }
     };
-
     document.body.style.overflow = "hidden";
     window.addEventListener("keydown", handleKeyDown);
-
     return () => {
       document.body.style.overflow = "";
       window.removeEventListener("keydown", handleKeyDown);
@@ -240,10 +234,7 @@ export default function CampaignComments({
   const openModal = () => {
     setIsCollapsed(false);
     setIsModalOpen(true);
-
-    if (page !== 1) {
-      void fetchComments(1);
-    }
+    if (page !== 1) void fetchComments(1);
   };
 
   const closeModal = () => {
@@ -255,106 +246,102 @@ export default function CampaignComments({
 
   return (
     <>
-      <section className="mt-8 overflow-hidden rounded-2xl border border-gray-200 bg-white">
-        {/* Dashboard heading */}
-        <div className="flex flex-col justify-between gap-4 border-b border-gray-100 p-5 sm:flex-row sm:items-center">
-          <div>
-            <h2 className="text-xl font-bold text-gray-900">
-              Campaign comments
-            </h2>
-
-            <p className="mt-1 text-base text-gray-500">
-              Read messages and replies from your supporters.
-            </p>
+      <section
+        className={`${bricolage.className} overflow-hidden rounded-[20px] border border-purple-100 bg-white shadow-[0_8px_30px_rgba(109,40,217,0.06)]`}
+      >
+        {/* Heading */}
+        <div className="flex flex-wrap items-start justify-between gap-3 p-5 sm:p-6 sm:pb-5">
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-purple-50 text-purple-700">
+              <FiMessageCircle size={18} />
+            </div>
+            <div>
+              <h2
+                className={`${fredoka.className} text-[17px] font-bold leading-6 text-zinc-900`}
+              >
+                Campaign comments
+              </h2>
+              <p className="mt-0.5 text-[13px] leading-5 text-zinc-500">
+                Messages and replies from your supporters.
+              </p>
+            </div>
           </div>
-
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             {data && (
-              <span className="rounded-full bg-gray-100 px-3 py-1.5 text-xs font-semibold text-gray-700">
+              <span className="rounded-full bg-purple-50 px-3 py-1.5 text-[12px] font-bold text-purple-800">
                 {data.summary.total_comments}{" "}
                 {data.summary.total_comments === 1 ? "comment" : "comments"}
               </span>
             )}
-
             <button
               type="button"
               onClick={() => void fetchComments(1, true)}
               disabled={refreshing}
-              className="rounded-xl border border-gray-200 px-4 py-2.5 text-base font-semibold text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-purple-100 px-3.5 text-[13px] font-bold text-purple-700 disabled:opacity-50"
             >
-              {refreshing ? "Refreshing..." : "Refresh"}
+              <FiRefreshCw
+                size={14}
+                className={refreshing ? "animate-spin" : ""}
+              />
+              {refreshing ? "Refreshing" : "Refresh"}
             </button>
           </div>
         </div>
 
-        {/* Loading */}
-        {loading && !data && (
-          <div className="space-y-4 p-5">
-            {Array.from({ length: 3 }).map((_, index) => (
-              <div
-                key={index}
-                className="animate-pulse rounded-xl border border-gray-100 p-4"
-              >
-                <div className="h-4 w-32 rounded bg-gray-200" />
-                <div className="mt-4 h-4 w-full rounded bg-gray-100" />
-                <div className="mt-2 h-4 w-3/4 rounded bg-gray-100" />
-              </div>
-            ))}
-          </div>
-        )}
+        {loading && !data && <Skeleton />}
 
-        {/* Error */}
         {error && !data && (
-          <div className="p-6">
-            <p className="text-base text-red-600">{error}</p>
-
-            <button
-              type="button"
-              onClick={() => void fetchComments(1)}
-              className="mt-4 rounded-xl bg-gray-900 px-4 py-2.5 text-base font-semibold text-white hover:bg-gray-700"
-            >
-              Try again
-            </button>
+          <div className="p-5 pt-0 sm:p-6 sm:pt-0">
+            <div className="rounded-2xl bg-purple-50/60 px-4 py-4 text-center">
+              <p className="text-[14px] font-medium text-zinc-700">{error}</p>
+              <button
+                type="button"
+                onClick={() => void fetchComments(1)}
+                className="mt-3 inline-flex h-11 items-center rounded-xl bg-purple-700 px-5 text-[13px] font-bold text-white"
+              >
+                Try again
+              </button>
+            </div>
           </div>
         )}
 
-        {/* Dashboard preview */}
         {data && (
           <>
             {error && (
-              <div className="border-b border-red-100 bg-red-50 px-5 py-3 text-base text-red-700">
+              <div className="mx-5 mb-4 rounded-xl border border-purple-100 bg-purple-50/60 px-3 py-2.5 text-[13px] text-zinc-700 sm:mx-6">
                 {error}
               </div>
             )}
-
             {previewComments.length === 0 ? (
-              <div className="px-5 py-14 text-center">
-                <h3 className="font-semibold text-gray-900">No comments yet</h3>
-
-                <p className="mt-2 text-base text-gray-500">
+              <div className="px-5 pb-10 pt-4 text-center sm:px-6">
+                <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-purple-50 text-purple-700">
+                  <FiMessageCircle size={18} />
+                </div>
+                <h3
+                  className={`${fredoka.className} mt-3 text-[15px] font-bold text-zinc-900`}
+                >
+                  No comments yet
+                </h3>
+                <p className="mt-1 text-[13px] text-zinc-500">
                   Supporter comments will appear here.
                 </p>
               </div>
             ) : (
-              <div className="divide-y divide-gray-100">
+              <div className="divide-y divide-purple-50 border-t border-purple-50">
                 {previewComments.slice(0, 5).map((comment) => (
                   <CommentCard key={comment.id} comment={comment} />
                 ))}
               </div>
             )}
-
-            {/* View all comments */}
             {data.summary.total_comments > 5 && (
-              <div className="border-t border-gray-100 p-4">
+              <div className="border-t border-purple-50 p-4">
                 <button
                   type="button"
                   onClick={openModal}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-purple-50 px-4 py-3 font-semibold text-purple-700 transition hover:bg-purple-100"
+                  className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-purple-700 px-4 text-[14px] font-bold text-white"
                 >
                   View all {data.summary.total_comments} comments
-                  <span aria-hidden="true" className="text-xl">
-                    →
-                  </span>
+                  <FiArrowRight size={16} />
                 </button>
               </div>
             )}
@@ -362,102 +349,97 @@ export default function CampaignComments({
         )}
       </section>
 
-      {/* All comments modal */}
+      {/* All comments — bottom sheet on mobile, dialog on desktop */}
       {isModalOpen && (
         <div
-          className="fixed inset-0 z-100 flex items-center justify-center bg-gray-950/60 p-3 backdrop-blur-sm sm:p-6"
+          className="fixed inset-0 z-100 flex items-end justify-center bg-purple-950/40 backdrop-blur-sm sm:items-center sm:p-6"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
-              closeModal();
-            }
+            if (event.target === event.currentTarget) closeModal();
           }}
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="campaign-comments-modal-title"
-            className={`flex w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl transition-all duration-200 ${
-              isCollapsed ? "max-h-25" : "max-h-[88vh]"
+            className={`flex w-full max-w-3xl flex-col overflow-hidden bg-white shadow-2xl transition-all duration-200 ${
+              isCollapsed
+                ? "max-h-22 rounded-t-[20px] sm:rounded-[20px]"
+                : "max-h-[92vh] rounded-t-[20px] pb-22 sm:max-h-[88vh] sm:rounded-[20px] sm:pb-0"
             }`}
           >
-            {/* Modal header */}
-            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-gray-100 px-5 py-4">
-              <div className="min-w-0">
-                <h2
-                  id="campaign-comments-modal-title"
-                  className="text-lg font-bold text-gray-900"
-                >
-                  All campaign comments
-                </h2>
-
-                <p className="mt-1 text-[13px] text-gray-500">
-                  {data?.summary.total_comments ?? 0} comments from your
-                  supporters
-                </p>
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-purple-50 px-5 py-4">
+              <div className="min-w-0 flex items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-purple-50 text-purple-700">
+                  <FiMessageCircle size={18} />
+                </div>
+                <div className="min-w-0">
+                  <h2
+                    id="campaign-comments-modal-title"
+                    className={`${fredoka.className} truncate text-[16px] font-bold text-zinc-900`}
+                  >
+                    All campaign comments
+                  </h2>
+                  <p className="mt-0.5 text-[12px] text-zinc-500">
+                    {data?.summary.total_comments ?? 0} comments from supporters
+                  </p>
+                </div>
               </div>
-
               <div className="flex shrink-0 items-center gap-2">
-                {/* Collapse */}
                 <button
                   type="button"
                   onClick={() => setIsCollapsed((current) => !current)}
                   aria-label={
                     isCollapsed ? "Expand comments" : "Collapse comments"
                   }
-                  title={isCollapsed ? "Expand" : "Collapse"}
-                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-gray-200 text-xl text-gray-600 transition hover:bg-gray-100"
+                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-purple-100 text-zinc-600"
                 >
-                  {isCollapsed ? "⌄" : "⌃"}
+                  {isCollapsed ? (
+                    <FiChevronDown size={18} />
+                  ) : (
+                    <FiChevronUp size={18} />
+                  )}
                 </button>
-
-                {/* Close */}
                 <button
                   type="button"
                   onClick={closeModal}
                   aria-label="Close comments"
-                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-gray-200 text-xl text-gray-600 transition hover:bg-red-50 hover:text-red-600"
+                  className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-700 text-white"
                 >
-                  ×
+                  <FiX size={18} />
                 </button>
               </div>
             </div>
 
-            {/* Modal content */}
             {!isCollapsed && (
               <>
                 <div className="min-h-0 flex-1 overflow-y-auto">
                   {loading && !data ? (
-                    <div className="space-y-4 p-5">
-                      <div className="animate-pulse space-y-3">
-                        <div className="h-4 w-32 rounded bg-gray-200" />
-                        <div className="h-4 w-full rounded bg-gray-100" />
-                        <div className="h-4 w-3/4 rounded bg-gray-100" />
-                      </div>
-                    </div>
+                    <Skeleton />
                   ) : error && !data ? (
                     <div className="p-6 text-center">
-                      <p className="text-base text-red-600">{error}</p>
+                      <p className="text-[14px] font-medium text-zinc-700">
+                        {error}
+                      </p>
                       <button
                         type="button"
                         onClick={() => void fetchComments(1)}
-                        className="mt-4 rounded-xl bg-gray-900 px-4 py-2.5 font-semibold text-white"
+                        className="mt-4 inline-flex h-11 items-center rounded-xl bg-purple-700 px-5 text-[13px] font-bold text-white"
                       >
                         Try again
                       </button>
                     </div>
                   ) : data && data.comments.length === 0 ? (
-                    <div className="p-10 text-center text-base text-gray-500">
+                    <div className="p-10 text-center text-[14px] text-zinc-500">
                       No comments found.
                     </div>
                   ) : (
                     <>
                       {error && (
-                        <div className="bg-red-50 px-5 py-3 text-base text-red-700">
+                        <div className="mx-5 mt-4 rounded-xl border border-purple-100 bg-purple-50/60 px-3 py-2.5 text-[13px] text-zinc-700">
                           {error}
                         </div>
                       )}
-
-                      <div className="divide-y divide-gray-100">
+                      <div className="divide-y divide-purple-50">
                         {data?.comments.map((comment) => (
                           <CommentCard key={comment.id} comment={comment} />
                         ))}
@@ -466,30 +448,27 @@ export default function CampaignComments({
                   )}
                 </div>
 
-                {/* Modal pagination */}
                 {pagination && pagination.total_pages > 1 && (
-                  <div className="flex shrink-0 flex-col justify-between gap-3 border-t border-gray-100 px-5 py-4 sm:flex-row sm:items-center">
-                    <p className="text-base text-gray-500">
+                  <div className="flex shrink-0 flex-col justify-between gap-3 border-t border-purple-50 px-5 py-4 sm:flex-row sm:items-center">
+                    <p className="text-[13px] text-zinc-500">
                       Page {pagination.current_page} of {pagination.total_pages}
                     </p>
-
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
                         disabled={!pagination.has_previous || loading}
                         onClick={() => void fetchComments(page - 1)}
-                        className="rounded-lg border border-gray-200 px-4 py-2 text-base font-semibold text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+                        className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-purple-100 px-4 text-[13px] font-bold text-purple-700 disabled:opacity-40 sm:flex-none"
                       >
-                        Previous
+                        <FiArrowLeft size={15} /> Previous
                       </button>
-
                       <button
                         type="button"
                         disabled={!pagination.has_next || loading}
                         onClick={() => void fetchComments(page + 1)}
-                        className="rounded-lg border border-gray-200 px-4 py-2 text-base font-semibold text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+                        className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-purple-700 px-4 text-[13px] font-bold text-white disabled:opacity-40 sm:flex-none"
                       >
-                        Next
+                        Next <FiArrowRight size={15} />
                       </button>
                     </div>
                   </div>

@@ -1,6 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  FiActivity,
+  FiArrowLeft,
+  FiArrowRight,
+  FiChevronDown,
+  FiChevronUp,
+  FiEye,
+  FiRefreshCw,
+  FiUsers,
+  FiX,
+} from "react-icons/fi";
+import { bricolage, fredoka } from "../../font";
 
 interface SuccessfulContributionSummary {
   currency: string;
@@ -55,12 +67,7 @@ interface TransactionPagination {
 
 interface TransactionsResponse {
   success: boolean;
-  campaign: {
-    id: number;
-    name: string;
-    slug: string;
-    currency: string;
-  };
+  campaign: { id: number; name: string; slug: string; currency: string };
   summary: CampaignTransactionSummary;
   transactions: CampaignTransaction[];
   pagination: TransactionPagination;
@@ -77,11 +84,7 @@ const API_BASE_URL = "https://api.tippified.com";
 
 function formatCurrency(amount: string | number, currency: string) {
   const numericAmount = Number(amount);
-
-  if (!Number.isFinite(numericAmount)) {
-    return `${currency} 0.00`;
-  }
-
+  if (!Number.isFinite(numericAmount)) return `${currency} 0.00`;
   try {
     return new Intl.NumberFormat("en-NG", {
       style: "currency",
@@ -101,13 +104,8 @@ function formatNumber(value: number) {
 
 function formatDate(date: string | null) {
   if (!date) return "Not available";
-
   const parsedDate = new Date(date);
-
-  if (Number.isNaN(parsedDate.getTime())) {
-    return "Not available";
-  }
-
+  if (Number.isNaN(parsedDate.getTime())) return "Not available";
   return parsedDate.toLocaleString("en-NG", {
     day: "numeric",
     month: "short",
@@ -118,22 +116,9 @@ function formatDate(date: string | null) {
 }
 
 function StatusBadge({ status }: { status: string }) {
-  const styles: Record<string, string> = {
-    successful: "bg-green-50 text-green-700 border-green-200",
-    pending: "bg-amber-50 text-amber-700 border-amber-200",
-    processing: "bg-blue-50 text-blue-700 border-blue-200",
-    failed: "bg-red-50 text-red-700 border-red-200",
-    abandoned: "bg-gray-100 text-gray-600 border-gray-200",
-    refunded: "bg-purple-50 text-purple-700 border-purple-200",
-  };
-
-  const className =
-    styles[status] ?? "bg-gray-100 text-gray-600 border-gray-200";
-
   return (
-    <span
-      className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-semibold capitalize ${className}`}
-    >
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-50 px-2.5 py-1 text-[12px] font-bold capitalize text-purple-800">
+      <span className="h-1.5 w-1.5 rounded-full bg-purple-600" />
       {status.replaceAll("_", " ")}
     </span>
   );
@@ -149,62 +134,41 @@ function SummaryCard({
   description: string;
 }) {
   return (
-    <div className="rounded-2xl border border-gray-200 bg-white p-5">
-      <p className="text-sm font-medium text-gray-500">{label}</p>
-
-      <p className="mt-3 wrap-break-words text-2xl font-bold text-gray-900">
+    <div className="rounded-2xl border border-purple-100 bg-white p-4">
+      <p className="text-[12px] font-semibold text-zinc-500">{label}</p>
+      <p
+        className={`${fredoka.className} mt-2 wrap-break-words text-[20px] font-bold leading-none text-zinc-900`}
+      >
         {value}
       </p>
-
-      <p className="mt-2 text-xs text-gray-500">{description}</p>
+      <p className="mt-2 text-[12px] leading-4 text-zinc-400">{description}</p>
     </div>
   );
 }
 
-// Animated number counter.
 function useCountUp(targetValue: number) {
   const [count, setCount] = useState(0);
-
   useEffect(() => {
     const target = Math.max(0, Math.floor(targetValue || 0));
     const prefersReducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
-
     let animationFrame = 0;
-
     if (prefersReducedMotion) {
-      animationFrame = window.requestAnimationFrame(() => {
-        setCount(target);
-      });
-
-      return () => {
-        window.cancelAnimationFrame(animationFrame);
-      };
+      animationFrame = window.requestAnimationFrame(() => setCount(target));
+      return () => window.cancelAnimationFrame(animationFrame);
     }
-
     const startTime = performance.now();
     const duration = 1100;
-
     const animate = (currentTime: number) => {
       const progress = Math.min((currentTime - startTime) / duration, 1);
-
       const easedProgress = 1 - Math.pow(1 - progress, 4);
-
       setCount(Math.floor(target * easedProgress));
-
-      if (progress < 1) {
-        animationFrame = window.requestAnimationFrame(animate);
-      }
+      if (progress < 1) animationFrame = window.requestAnimationFrame(animate);
     };
-
     animationFrame = window.requestAnimationFrame(animate);
-
-    return () => {
-      window.cancelAnimationFrame(animationFrame);
-    };
+    return () => window.cancelAnimationFrame(animationFrame);
   }, [targetValue]);
-
   return count;
 }
 
@@ -220,61 +184,37 @@ function AnalyticsCard({
   icon: "views" | "visitors";
 }) {
   const animatedValue = useCountUp(value);
-
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-purple-100 bg-white p-5 shadow-sm">
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="font-medium text-gray-500">{title}</p>
-
-          <p className="mt-3 text-3xl font-bold tracking-tight text-gray-900">
+    <div className="rounded-[20px] border border-purple-100 bg-white p-5 shadow-[0_8px_30px_rgba(109,40,217,0.06)]">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[13px] font-medium text-zinc-500">{title}</p>
+          <p
+            className={`${fredoka.className} mt-2 text-[28px] font-bold leading-none tracking-tight text-zinc-900`}
+          >
             {formatNumber(animatedValue)}
           </p>
-
-          <p className="mt-2 text-base text-gray-500">{description}</p>
+          <p className="mt-2 text-[13px] leading-5 text-zinc-500">
+            {description}
+          </p>
         </div>
-
-        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-purple-50 text-purple-700">
-          {icon === "views" ? (
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              className="h-6 w-6"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M2.5 12s3.5-7 9.5-7 9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7Z"
-              />
-              <circle cx="12" cy="12" r="3" />
-            </svg>
-          ) : (
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              className="h-6 w-6"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"
-              />
-              <circle cx="10" cy="7" r="4" />
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"
-              />
-            </svg>
-          )}
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-purple-50 text-purple-700">
+          {icon === "views" ? <FiEye size={19} /> : <FiUsers size={19} />}
         </div>
       </div>
+    </div>
+  );
+}
+
+function DetailRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex flex-col gap-1 py-3">
+      <span className="text-[11px] font-bold uppercase tracking-[1px] text-zinc-400">
+        {label}
+      </span>
+      <span className="wrap-break-words text-[14px] font-semibold leading-5 text-zinc-900">
+        {value}
+      </span>
     </div>
   );
 }
@@ -287,124 +227,86 @@ function TransactionDetails({
   const contributorName = transaction.contribution.is_anonymous
     ? "Anonymous supporter"
     : transaction.contribution.donor_name || "Supporter";
-
   return (
-    <article className="rounded-2xl border border-gray-200 bg-white p-5">
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+    <article className="rounded-[20px] border border-purple-100 bg-white p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-base font-bold text-gray-900">{contributorName}</p>
-
-          <p className="mt-1 break-all font-mono text-xs text-gray-500">
-            Transaction: {transaction.reference}
+          <p
+            className={`${fredoka.className} text-[16px] font-bold text-zinc-900`}
+          >
+            {contributorName}
+          </p>
+          <p className="mt-1 break-all font-mono text-[12px] text-zinc-400">
+            {transaction.reference}
           </p>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <StatusBadge status={transaction.status} />
-        </div>
+        <StatusBadge status={transaction.status} />
       </div>
 
-      <div className="mt-5 rounded-xl bg-purple-50 p-4">
-        <p className="text-xs font-medium uppercase tracking-wide text-purple-600">
+      <div className="mt-4 rounded-2xl bg-purple-50/70 p-4">
+        <p className="text-[11px] font-bold uppercase tracking-[1px] text-purple-700">
           Transaction amount
         </p>
-
-        <p className="mt-1 text-2xl font-bold text-gray-900">
+        <p
+          className={`${fredoka.className} mt-1 text-[22px] font-bold text-zinc-900`}
+        >
           {formatCurrency(transaction.amount, transaction.currency)}
         </p>
       </div>
 
-      <div className="mt-5 grid gap-4 sm:grid-cols-2">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-gray-400">
-            Payment provider
-          </p>
-          <p className="mt-1 wrap-break-words font-semibold capitalize text-gray-800">
-            {transaction.provider || "Not available"}
-          </p>
-        </div>
-
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-gray-400">
-            Provider reference
-          </p>
-          <p className="mt-1 break-all font-mono text-sm text-gray-800">
-            {transaction.provider_reference || "Not available"}
-          </p>
-        </div>
-
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-gray-400">
-            Contribution reference
-          </p>
-          <p className="mt-1 break-all font-mono text-sm text-gray-800">
-            {transaction.contribution.reference}
-          </p>
-        </div>
-
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-gray-400">
+      <div className="mt-2 grid gap-x-5 sm:grid-cols-2">
+        <DetailRow
+          label="Payment provider"
+          value={transaction.provider || "Not available"}
+        />
+        <DetailRow
+          label="Provider reference"
+          value={transaction.provider_reference || "Not available"}
+        />
+        <DetailRow
+          label="Contribution reference"
+          value={transaction.contribution.reference}
+        />
+        <div className="py-3">
+          <span className="text-[11px] font-bold uppercase tracking-[1px] text-zinc-400">
             Contribution status
-          </p>
-          <div className="mt-1">
+          </span>
+          <div className="mt-2">
             <StatusBadge status={transaction.contribution.status} />
           </div>
         </div>
-
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-gray-400">
-            Transaction created
-          </p>
-          <p className="mt-1 text-sm text-gray-800">
-            {formatDate(transaction.created_at)}
-          </p>
-        </div>
-
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-gray-400">
-            Last updated
-          </p>
-          <p className="mt-1 text-sm text-gray-800">
-            {formatDate(transaction.updated_at)}
-          </p>
-        </div>
-
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-gray-400">
-            Payment date
-          </p>
-          <p className="mt-1 text-sm text-gray-800">
-            {formatDate(transaction.paid_at)}
-          </p>
-        </div>
-
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-gray-400">
-            Contribution date
-          </p>
-          <p className="mt-1 text-sm text-gray-800">
-            {formatDate(transaction.contribution.created_at)}
-          </p>
-        </div>
+        <DetailRow label="Created" value={formatDate(transaction.created_at)} />
+        <DetailRow
+          label="Last updated"
+          value={formatDate(transaction.updated_at)}
+        />
+        <DetailRow
+          label="Payment date"
+          value={formatDate(transaction.paid_at)}
+        />
+        <DetailRow
+          label="Contribution date"
+          value={formatDate(transaction.contribution.created_at)}
+        />
       </div>
 
       {transaction.contribution.message && (
-        <div className="mt-5 rounded-xl border border-gray-100 bg-gray-50 p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+        <div className="mt-3 rounded-2xl border border-purple-100 bg-purple-50/40 p-4">
+          <p className="text-[11px] font-bold uppercase tracking-[1px] text-zinc-400">
             Supporter message
           </p>
-          <p className="mt-2 whitespace-pre-wrap wrap-break-words text-base leading-7 text-gray-700">
+          <p className="mt-2 whitespace-pre-wrap wrap-break-words text-[14px] leading-6 text-zinc-600">
             {transaction.contribution.message}
           </p>
         </div>
       )}
 
       {transaction.failure_reason && (
-        <div className="mt-4 rounded-xl border border-red-100 bg-red-50 p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-red-600">
+        <div className="mt-3 rounded-2xl border border-purple-100 bg-purple-50/60 p-4">
+          <p className="text-[11px] font-bold uppercase tracking-[1px] text-purple-700">
             Payment failure reason
           </p>
-          <p className="mt-2 whitespace-pre-wrap wrap-break-words text-base text-red-700">
+          <p className="mt-2 whitespace-pre-wrap wrap-break-words text-[14px] leading-6 text-zinc-700">
             {transaction.failure_reason}
           </p>
         </div>
@@ -423,80 +325,51 @@ export default function CampaignActivity({
   const [previewTransactions, setPreviewTransactions] = useState<
     CampaignTransaction[]
   >([]);
-
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
-
   const [connectionStatus, setConnectionStatus] = useState<
     "connecting" | "connected" | "reconnecting" | "unavailable"
   >("connecting");
-
   const [isTransactionsModalOpen, setIsTransactionsModalOpen] = useState(false);
-
   const [isCollapsed, setIsCollapsed] = useState(false);
-
   const requestNumber = useRef(0);
 
   const fetchTransactions = useCallback(
     async (requestedPage: number, isBackgroundRefresh = false) => {
       const currentRequest = ++requestNumber.current;
-
-      if (isBackgroundRefresh) {
-        setRefreshing(true);
-      } else {
-        setLoading(true);
-      }
-
+      if (isBackgroundRefresh) setRefreshing(true);
+      else setLoading(true);
       setError("");
-
       try {
         const response = await fetch(
           `${API_BASE_URL}/api/crowdfunding/my-campaigns/${campaignId}/transactions/?page=${requestedPage}&page_size=6`,
-          {
-            method: "GET",
-            credentials: "include",
-            cache: "no-store",
-          },
+          { method: "GET", credentials: "include", cache: "no-store" },
         );
-
         const result = (await response.json()) as
           | TransactionsResponse
           | { success: false; message?: string };
-
         if (!response.ok) {
           const message =
             "message" in result && result.message
               ? result.message
               : "Unable to load campaign transactions.";
-
           throw new Error(message);
         }
-
-        if (currentRequest !== requestNumber.current) {
-          return;
-        }
-
+        if (currentRequest !== requestNumber.current) return;
         const transactionData = result as TransactionsResponse;
-
         setData(transactionData);
         setPage(transactionData.pagination.current_page);
-
-        // The dashboard always keeps its first six transactions.
         if (requestedPage === 1) {
           setPreviewTransactions(transactionData.transactions);
         }
       } catch (err: unknown) {
-        if (currentRequest !== requestNumber.current) {
-          return;
-        }
-
+        if (currentRequest !== requestNumber.current) return;
         const message =
           err instanceof Error
             ? err.message
             : "Something went wrong while loading transactions.";
-
         setError(message);
       } finally {
         if (currentRequest === requestNumber.current) {
@@ -508,106 +381,76 @@ export default function CampaignActivity({
     [campaignId],
   );
 
-  // Initial load.
   useEffect(() => {
     void fetchTransactions(1);
   }, [fetchTransactions]);
 
-  // Subscribe to the existing public campaign WebSocket.
   useEffect(() => {
     let socket: WebSocket | null = null;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
     let retryCount = 0;
     let disposed = false;
-
     const connect = () => {
       if (disposed) return;
-
       setConnectionStatus(retryCount === 0 ? "connecting" : "reconnecting");
-
       socket = new WebSocket(
-        `wss://api.tippified.com/ws/crowdfunding/${encodeURIComponent(
-          campaignSlug,
-        )}/`,
+        `wss://api.tippified.com/ws/crowdfunding/${encodeURIComponent(campaignSlug)}/`,
       );
-
       socket.onopen = () => {
         retryCount = 0;
         setConnectionStatus("connected");
       };
-
       socket.onmessage = (message: MessageEvent<string>) => {
         try {
-          const payload: {
-            event?: string;
-            data?: unknown;
-          } = JSON.parse(message.data);
-
+          const payload: { event?: string; data?: unknown } = JSON.parse(
+            message.data,
+          );
           if (payload.event === "contribution.created") {
-            // Refresh the latest six transactions and summary.
             void fetchTransactions(1, true);
           }
         } catch {
           // Ignore malformed or unrelated WebSocket messages.
         }
       };
-
       socket.onclose = (event: CloseEvent) => {
         if (disposed) return;
-
         if (event.code === 4404) {
           setConnectionStatus("unavailable");
           return;
         }
-
         setConnectionStatus("reconnecting");
-
         retryCount += 1;
-
         const delay = Math.min(1000 * Math.pow(2, retryCount - 1), 30000);
-
         reconnectTimer = setTimeout(connect, delay);
       };
-
       socket.onerror = () => {
         socket?.close();
       };
     };
-
     connect();
-
     return () => {
       disposed = true;
-
-      if (reconnectTimer) {
-        clearTimeout(reconnectTimer);
-      }
-
+      if (reconnectTimer) clearTimeout(reconnectTimer);
       if (socket) {
         socket.onopen = null;
         socket.onmessage = null;
         socket.onclose = null;
         socket.onerror = null;
-
         socket.close();
       }
     };
   }, [campaignSlug, fetchTransactions]);
 
-  // Modal keyboard and scroll behaviour.
   useEffect(() => {
     if (!isTransactionsModalOpen) return;
-
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setIsTransactionsModalOpen(false);
         setIsCollapsed(false);
       }
     };
-
     document.body.style.overflow = "hidden";
     window.addEventListener("keydown", handleKeyDown);
-
     return () => {
       document.body.style.overflow = "";
       window.removeEventListener("keydown", handleKeyDown);
@@ -617,8 +460,6 @@ export default function CampaignActivity({
   const openTransactionsModal = () => {
     setIsCollapsed(false);
     setIsTransactionsModalOpen(true);
-
-    // Always start the full transaction list from its newest page.
     void fetchTransactions(1);
   };
 
@@ -633,17 +474,19 @@ export default function CampaignActivity({
 
   if (loading && !data) {
     return (
-      <section className="mt-8 rounded-2xl border border-gray-200 bg-white p-6">
-        <div className="animate-pulse">
-          <div className="h-6 w-48 rounded bg-gray-200" />
-
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {Array.from({ length: 4 }).map((_, index) => (
-              <div key={index} className="h-28 rounded-xl bg-gray-100" />
+      <section className={`${bricolage.className} space-y-4`}>
+        <div className="animate-pulse space-y-4">
+          <div className="h-5 w-44 rounded-full bg-purple-100" />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="h-28 rounded-[20px] bg-purple-50" />
+            <div className="h-28 rounded-[20px] bg-purple-50" />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="h-24 rounded-2xl bg-purple-50" />
             ))}
           </div>
-
-          <div className="mt-8 h-40 rounded-xl bg-gray-100" />
+          <div className="h-44 rounded-[20px] bg-purple-50" />
         </div>
       </section>
     );
@@ -651,15 +494,19 @@ export default function CampaignActivity({
 
   if (error && !data) {
     return (
-      <section className="mt-8 rounded-2xl border border-gray-200 bg-white p-6">
-        <h2 className="text-lg font-bold text-gray-900">Campaign activity</h2>
-
-        <p className="mt-3 text-base text-red-600">{error}</p>
-
+      <section
+        className={`${bricolage.className} rounded-[20px] border border-purple-100 bg-white p-5 shadow-[0_8px_30px_rgba(109,40,217,0.06)]`}
+      >
+        <h2
+          className={`${fredoka.className} text-[17px] font-bold text-zinc-900`}
+        >
+          Campaign activity
+        </h2>
+        <p className="mt-2 text-[14px] text-zinc-700">{error}</p>
         <button
           type="button"
           onClick={() => void fetchTransactions(1)}
-          className="mt-4 rounded-xl bg-gray-900 px-4 py-2.5 text-base font-semibold text-white hover:bg-gray-700"
+          className="mt-4 inline-flex h-11 items-center rounded-xl bg-purple-700 px-5 text-[13px] font-bold text-white"
         >
           Try again
         </button>
@@ -669,57 +516,61 @@ export default function CampaignActivity({
 
   return (
     <>
-      <section className="mt-8 space-y-6">
-        {/* Section heading */}
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div>
-            <h2 className="text-xl font-bold text-gray-900">
-              Campaign activity
-            </h2>
-
-            <p className="mt-1 text-base text-gray-500">
-              Monitor your campaign reach, contributions and payments.
-            </p>
+      <section className={`${bricolage.className} space-y-4`}>
+        {/* Heading */}
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-purple-50 text-purple-700">
+              <FiActivity size={18} />
+            </div>
+            <div>
+              <h2
+                className={`${fredoka.className} text-[17px] font-bold leading-6 text-zinc-900`}
+              >
+                Campaign activity
+              </h2>
+              <p className="mt-0.5 text-[13px] leading-5 text-zinc-500">
+                Reach, contributions and payments.
+              </p>
+            </div>
           </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2 text-xs text-gray-500">
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-50 px-3 py-1.5 text-[12px] font-bold text-purple-800">
               <span
-                className={`h-2 w-2 rounded-full ${
+                className={`h-1.5 w-1.5 rounded-full ${
                   connectionStatus === "connected"
-                    ? "bg-green-500"
-                    : connectionStatus === "unavailable"
-                      ? "bg-gray-400"
-                      : "animate-pulse bg-amber-500"
+                    ? "bg-purple-600"
+                    : "animate-pulse bg-purple-300"
                 }`}
               />
-
-              {connectionStatus === "connected" && "Live updates connected"}
-              {connectionStatus === "connecting" && "Connecting..."}
-              {connectionStatus === "reconnecting" && "Reconnecting..."}
-              {connectionStatus === "unavailable" && "Live updates unavailable"}
-            </div>
-
+              {connectionStatus === "connected" && "Live"}
+              {connectionStatus === "connecting" && "Connecting"}
+              {connectionStatus === "reconnecting" && "Reconnecting"}
+              {connectionStatus === "unavailable" && "Live unavailable"}
+            </span>
             <button
               type="button"
               onClick={() => void fetchTransactions(1, true)}
               disabled={refreshing}
-              className="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-base font-semibold text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-purple-100 px-3.5 text-[13px] font-bold text-purple-700 disabled:opacity-50"
             >
-              {refreshing ? "Refreshing..." : "Refresh"}
+              <FiRefreshCw
+                size={14}
+                className={refreshing ? "animate-spin" : ""}
+              />
+              {refreshing ? "Refreshing" : "Refresh"}
             </button>
           </div>
         </div>
 
-        {/* Campaign reach analytics */}
-        <div className="grid gap-4 sm:grid-cols-2">
+        {/* Reach */}
+        <div className="grid gap-3 sm:grid-cols-2">
           <AnalyticsCard
             title="Total campaign views"
             value={viewCount}
             description="Total visits to your campaign page"
             icon="views"
           />
-
           <AnalyticsCard
             title="Unique visitors"
             value={uniqueViewCount}
@@ -728,60 +579,61 @@ export default function CampaignActivity({
           />
         </div>
 
-        {/* Contribution summary cards */}
+        {/* Summary */}
         {summary && (
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
             <SummaryCard
               label="Total raised"
               value={formatCurrency(
                 summary.total_raised,
                 summary.campaign_currency,
               )}
-              description="Total successfully collected"
+              description="Successfully collected"
             />
-
             <SummaryCard
-              label="Successful contributions"
+              label="Successful"
               value={summary.successful_contributions.reduce(
                 (total, item) => total + item.count,
                 0,
               )}
               description="Confirmed contributions"
             />
-
             <SummaryCard
-              label="Pending contributions"
+              label="Pending"
               value={summary.pending_contributions}
-              description="Awaiting payment confirmation"
+              description="Awaiting confirmation"
             />
-
             <SummaryCard
-              label="Failed contributions"
+              label="Failed"
               value={summary.failed_contributions}
-              description="Contributions that did not complete"
+              description="Did not complete"
             />
           </div>
         )}
 
-        {/* Contribution totals by currency */}
+        {/* By currency */}
         {summary && summary.successful_contributions.length > 0 && (
-          <div className="rounded-2xl border border-gray-200 bg-white p-5">
-            <h3 className="font-bold text-gray-900">
+          <div className="rounded-[20px] border border-purple-100 bg-white p-5 shadow-[0_8px_30px_rgba(109,40,217,0.06)]">
+            <h3
+              className={`${fredoka.className} text-[15px] font-bold text-zinc-900`}
+            >
               Successful contributions by currency
             </h3>
-
             <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {summary.successful_contributions.map((item) => (
-                <div key={item.currency} className="rounded-xl bg-gray-50 p-4">
-                  <p className="text-xs font-medium uppercase tracking-wide text-gray-500">
+                <div
+                  key={item.currency}
+                  className="rounded-2xl bg-purple-50/60 p-4"
+                >
+                  <p className="text-[11px] font-bold uppercase tracking-[1px] text-zinc-500">
                     {item.currency}
                   </p>
-
-                  <p className="mt-2 text-xl font-bold text-gray-900">
+                  <p
+                    className={`${fredoka.className} mt-1.5 text-[18px] font-bold text-zinc-900`}
+                  >
                     {formatCurrency(item.total_amount, item.currency)}
                   </p>
-
-                  <p className="mt-1 text-base text-gray-500">
+                  <p className="mt-1 text-[13px] text-zinc-500">
                     {item.count}{" "}
                     {item.count === 1 ? "contribution" : "contributions"}
                   </p>
@@ -791,159 +643,202 @@ export default function CampaignActivity({
           </div>
         )}
 
-        {/* Latest six transactions */}
-        <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
-          <div className="flex flex-col justify-between gap-3 border-b border-gray-100 p-5 sm:flex-row sm:items-center">
+        {/* Recent transactions */}
+        <div className="overflow-hidden rounded-[20px] border border-purple-100 bg-white shadow-[0_8px_30px_rgba(109,40,217,0.06)]">
+          <div className="flex flex-wrap items-start justify-between gap-3 p-5 pb-4 sm:p-6 sm:pb-4">
             <div>
-              <h3 className="font-bold text-gray-900">Recent transactions</h3>
-
-              <p className="mt-1 text-base text-gray-500">
-                Showing the latest {transactions.length} transactions
-                {summary ? ` out of ${summary.total_transactions}` : ""}
+              <h3
+                className={`${fredoka.className} text-[15px] font-bold text-zinc-900`}
+              >
+                Recent transactions
+              </h3>
+              <p className="mt-0.5 text-[13px] text-zinc-500">
+                Latest {transactions.length}
+                {summary ? ` of ${summary.total_transactions}` : ""}
               </p>
             </div>
-
             {summary && summary.total_transactions > 6 && (
               <button
                 type="button"
                 onClick={openTransactionsModal}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-purple-50 px-4 py-2.5 font-semibold text-purple-700 transition hover:bg-purple-100"
+                className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-purple-700 px-4 text-[13px] font-bold text-white"
               >
-                View all transactions
-                <span aria-hidden="true" className="text-xl">
-                  →
-                </span>
+                View all <FiArrowRight size={15} />
               </button>
             )}
           </div>
 
           {error && (
-            <div className="border-b border-red-100 bg-red-50 px-5 py-3 text-base text-red-700">
+            <div className="mx-5 mb-4 rounded-xl border border-purple-100 bg-purple-50/60 px-3 py-2.5 text-[13px] text-zinc-700 sm:mx-6">
               {error}
             </div>
           )}
 
           {transactions.length === 0 ? (
-            <div className="px-5 py-14 text-center">
-              <h4 className="font-semibold text-gray-900">
+            <div className="px-5 pb-10 pt-4 text-center">
+              <h4
+                className={`${fredoka.className} text-[15px] font-bold text-zinc-900`}
+              >
                 No transactions yet
               </h4>
-
-              <p className="mt-2 text-base text-gray-500">
-                Contributions to this campaign will appear here.
+              <p className="mt-1 text-[13px] text-zinc-500">
+                Contributions will appear here.
               </p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-212.5 text-left">
-                <thead className="bg-gray-50">
-                  <tr className="text-xs font-semibold uppercase tracking-wide text-gray-500">
-                    <th className="px-5 py-4">Contributor</th>
-                    <th className="px-5 py-4">Amount</th>
-                    <th className="px-5 py-4">Payment status</th>
-                    <th className="px-5 py-4">Provider</th>
-                    <th className="px-5 py-4">Reference</th>
-                    <th className="px-5 py-4">Date</th>
-                  </tr>
-                </thead>
-
-                <tbody className="divide-y divide-gray-100">
-                  {transactions.map((transaction) => (
-                    <tr
-                      key={transaction.id}
-                      className="text-base transition hover:bg-gray-50"
-                    >
-                      <td className="px-5 py-4">
-                        <p className="font-semibold text-gray-900">
+            <>
+              {/* Mobile: cards */}
+              <div className="space-y-3 p-4 pt-2 sm:hidden">
+                {transactions.map((transaction) => (
+                  <div
+                    key={transaction.id}
+                    className="rounded-2xl border border-purple-100 p-4"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-[14px] font-bold text-zinc-900">
                           {transaction.contribution.is_anonymous
                             ? "Anonymous supporter"
                             : transaction.contribution.donor_name ||
                               "Supporter"}
                         </p>
-
-                        {!transaction.contribution.is_anonymous &&
-                          transaction.contribution.message && (
-                            <p className="mt-1 max-w-55 truncate text-xs text-gray-500">
-                              {transaction.contribution.message}
-                            </p>
+                        <p className="mt-0.5 text-[12px] text-zinc-400">
+                          {formatDate(
+                            transaction.paid_at || transaction.created_at,
                           )}
-                      </td>
-
-                      <td className="whitespace-nowrap px-5 py-4 font-semibold text-gray-900">
+                        </p>
+                      </div>
+                      <StatusBadge status={transaction.status} />
+                    </div>
+                    <div className="mt-3 flex items-end justify-between gap-3">
+                      <p
+                        className={`${fredoka.className} text-[17px] font-bold text-zinc-900`}
+                      >
                         {formatCurrency(
                           transaction.amount,
                           transaction.currency,
                         )}
-                      </td>
-
-                      <td className="px-5 py-4">
-                        <StatusBadge status={transaction.status} />
-                      </td>
-
-                      <td className="px-5 py-4 capitalize text-gray-600">
+                      </p>
+                      <p className="truncate text-[12px] capitalize text-zinc-500">
                         {transaction.provider}
-                      </td>
+                      </p>
+                    </div>
+                    {transaction.contribution.message && (
+                      <p className="mt-2 line-clamp-2 text-[13px] leading-5 text-zinc-500">
+                        {transaction.contribution.message}
+                      </p>
+                    )}
+                    <p className="mt-2 truncate font-mono text-[11px] text-zinc-400">
+                      {transaction.provider_reference || transaction.reference}
+                    </p>
+                  </div>
+                ))}
+              </div>
 
-                      <td className="px-5 py-4">
-                        <p
-                          className="max-w-37.5 truncate font-mono text-xs text-gray-600"
-                          title={
-                            transaction.provider_reference ||
-                            transaction.reference
-                          }
-                        >
-                          {transaction.provider_reference ||
-                            transaction.reference}
-                        </p>
-                      </td>
-
-                      <td className="whitespace-nowrap px-5 py-4 text-gray-600">
-                        {formatDate(
-                          transaction.paid_at || transaction.created_at,
-                        )}
-                      </td>
+              {/* Desktop: table */}
+              <div className="hidden overflow-x-auto sm:block">
+                <table className="w-full min-w-180 text-left">
+                  <thead>
+                    <tr className="border-y border-purple-50 text-[11px] font-bold uppercase tracking-[1px] text-zinc-400">
+                      <th className="px-6 py-3">Contributor</th>
+                      <th className="px-5 py-3">Amount</th>
+                      <th className="px-5 py-3">Status</th>
+                      <th className="px-5 py-3">Provider</th>
+                      <th className="px-5 py-3">Reference</th>
+                      <th className="px-5 py-3">Date</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-purple-50">
+                    {transactions.map((transaction) => (
+                      <tr key={transaction.id} className="text-[14px]">
+                        <td className="px-6 py-4">
+                          <p className="font-semibold text-zinc-900">
+                            {transaction.contribution.is_anonymous
+                              ? "Anonymous supporter"
+                              : transaction.contribution.donor_name ||
+                                "Supporter"}
+                          </p>
+                          {!transaction.contribution.is_anonymous &&
+                            transaction.contribution.message && (
+                              <p className="mt-0.5 max-w-45 truncate text-[12px] text-zinc-400">
+                                {transaction.contribution.message}
+                              </p>
+                            )}
+                        </td>
+                        <td className="whitespace-nowrap px-5 py-4 font-bold text-zinc-900">
+                          {formatCurrency(
+                            transaction.amount,
+                            transaction.currency,
+                          )}
+                        </td>
+                        <td className="px-5 py-4">
+                          <StatusBadge status={transaction.status} />
+                        </td>
+                        <td className="px-5 py-4 capitalize text-zinc-600">
+                          {transaction.provider}
+                        </td>
+                        <td className="px-5 py-4">
+                          <p
+                            className="max-w-35 truncate font-mono text-[12px] text-zinc-500"
+                            title={
+                              transaction.provider_reference ||
+                              transaction.reference
+                            }
+                          >
+                            {transaction.provider_reference ||
+                              transaction.reference}
+                          </p>
+                        </td>
+                        <td className="whitespace-nowrap px-5 py-4 text-zinc-600">
+                          {formatDate(
+                            transaction.paid_at || transaction.created_at,
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </div>
       </section>
 
-      {/* Full transaction history modal */}
+      {/* Full history — bottom sheet on mobile */}
       {isTransactionsModalOpen && (
         <div
-          className="fixed inset-0 z-100 flex items-center justify-center bg-gray-950/60 p-3 backdrop-blur-sm sm:p-6"
+          className="fixed inset-0 z-100 flex items-end justify-center bg-purple-950/40 backdrop-blur-sm sm:items-center sm:p-6"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
-              closeTransactionsModal();
-            }
+            if (event.target === event.currentTarget) closeTransactionsModal();
           }}
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="transactions-modal-title"
-            className={`flex w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-gray-50 shadow-2xl transition-all duration-200 ${
-              isCollapsed ? "max-h-25" : "max-h-[90vh]"
+            className={`flex w-full max-w-4xl flex-col overflow-hidden bg-white shadow-2xl transition-all duration-200 ${
+              isCollapsed
+                ? "max-h-22 rounded-t-[20px] sm:rounded-[20px]"
+                : "max-h-[92vh] rounded-t-[20px] pb-22 sm:max-h-[90vh] sm:rounded-[20px] sm:pb-0"
             }`}
           >
-            {/* Modal heading */}
-            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-gray-200 bg-white px-5 py-4">
-              <div className="min-w-0">
-                <h2
-                  id="transactions-modal-title"
-                  className="text-lg font-bold text-gray-900"
-                >
-                  All transactions
-                </h2>
-
-                <p className="mt-1 text-base text-gray-500">
-                  {pagination?.total_items ?? 0} payment transactions
-                </p>
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-purple-50 px-5 py-4">
+              <div className="min-w-0 flex items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-purple-50 text-purple-700">
+                  <FiActivity size={18} />
+                </div>
+                <div className="min-w-0">
+                  <h2
+                    id="transactions-modal-title"
+                    className={`${fredoka.className} text-[16px] font-bold text-zinc-900`}
+                  >
+                    All transactions
+                  </h2>
+                  <p className="mt-0.5 text-[12px] text-zinc-500">
+                    {pagination?.total_items ?? 0} payment transactions
+                  </p>
+                </div>
               </div>
-
               <div className="flex shrink-0 items-center gap-2">
                 <button
                   type="button"
@@ -953,61 +848,62 @@ export default function CampaignActivity({
                       ? "Expand transactions"
                       : "Collapse transactions"
                   }
-                  title={isCollapsed ? "Expand" : "Collapse"}
-                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-gray-200 bg-white text-xl text-gray-600 transition hover:bg-gray-100"
+                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-purple-100 text-zinc-600"
                 >
-                  {isCollapsed ? "⌄" : "⌃"}
+                  {isCollapsed ? (
+                    <FiChevronDown size={18} />
+                  ) : (
+                    <FiChevronUp size={18} />
+                  )}
                 </button>
-
                 <button
                   type="button"
                   onClick={closeTransactionsModal}
                   aria-label="Close transactions"
-                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-gray-200 bg-white text-xl text-gray-600 transition hover:bg-red-50 hover:text-red-600"
+                  className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-700 text-white"
                 >
-                  ×
+                  <FiX size={18} />
                 </button>
               </div>
             </div>
 
             {!isCollapsed && (
               <>
-                {/* Modal transaction list */}
-                <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
+                <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-white p-4 sm:p-5">
                   {loading && !data ? (
-                    <div className="animate-pulse space-y-4">
-                      {Array.from({ length: 3 }).map((_, index) => (
+                    <div className="animate-pulse space-y-3">
+                      {[0, 1, 2].map((i) => (
                         <div
-                          key={index}
-                          className="h-48 rounded-2xl bg-gray-200"
+                          key={i}
+                          className="h-44 rounded-[20px] bg-purple-50"
                         />
                       ))}
                     </div>
                   ) : error && !data ? (
-                    <div className="rounded-xl bg-white p-8 text-center">
-                      <p className="text-base text-red-600">{error}</p>
-
+                    <div className="rounded-2xl border border-purple-100 p-8 text-center">
+                      <p className="text-[14px] font-medium text-zinc-700">
+                        {error}
+                      </p>
                       <button
                         type="button"
                         onClick={() => void fetchTransactions(1)}
-                        className="mt-4 rounded-xl bg-gray-900 px-4 py-2.5 font-semibold text-white"
+                        className="mt-4 inline-flex h-11 items-center rounded-xl bg-purple-700 px-5 text-[13px] font-bold text-white"
                       >
                         Try again
                       </button>
                     </div>
                   ) : transactions.length === 0 &&
                     !data?.transactions.length ? (
-                    <div className="rounded-xl bg-white p-10 text-center text-base text-gray-500">
+                    <div className="rounded-2xl border border-purple-100 p-10 text-center text-[14px] text-zinc-500">
                       No transactions found.
                     </div>
                   ) : (
                     <>
                       {error && (
-                        <div className="rounded-xl border border-red-100 bg-red-50 px-5 py-3 text-base text-red-700">
+                        <div className="rounded-xl border border-purple-100 bg-purple-50/60 px-3 py-2.5 text-[13px] text-zinc-700">
                           {error}
                         </div>
                       )}
-
                       {data?.transactions.map((transaction) => (
                         <TransactionDetails
                           key={transaction.id}
@@ -1018,30 +914,27 @@ export default function CampaignActivity({
                   )}
                 </div>
 
-                {/* Modal pagination */}
                 {pagination && pagination.total_pages > 1 && (
-                  <div className="flex shrink-0 flex-col justify-between gap-3 border-t border-gray-200 bg-white px-5 py-4 sm:flex-row sm:items-center">
-                    <p className="text-base text-gray-500">
+                  <div className="flex shrink-0 flex-col justify-between gap-3 border-t border-purple-50 px-5 py-4 sm:flex-row sm:items-center">
+                    <p className="text-[13px] text-zinc-500">
                       Page {pagination.current_page} of {pagination.total_pages}
                     </p>
-
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
                         disabled={!pagination.has_previous || loading}
                         onClick={() => void fetchTransactions(page - 1)}
-                        className="rounded-lg border border-gray-200 px-4 py-2 text-base font-semibold text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+                        className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-purple-100 px-4 text-[13px] font-bold text-purple-700 disabled:opacity-40 sm:flex-none"
                       >
-                        Previous
+                        <FiArrowLeft size={15} /> Previous
                       </button>
-
                       <button
                         type="button"
                         disabled={!pagination.has_next || loading}
                         onClick={() => void fetchTransactions(page + 1)}
-                        className="rounded-lg border border-gray-200 px-4 py-2 text-base font-semibold text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+                        className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-purple-700 px-4 text-[13px] font-bold text-white disabled:opacity-40 sm:flex-none"
                       >
-                        Next
+                        Next <FiArrowRight size={15} />
                       </button>
                     </div>
                   </div>

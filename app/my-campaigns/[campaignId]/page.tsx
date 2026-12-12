@@ -804,22 +804,22 @@ export default function CampaignDetailsPage() {
 
             {/* Fundraising — compact */}
             <div className="mt-5 grid grid-cols-2 gap-3">
-              <div className="rounded-2xl bg-purple-50/70 p-4">
+              <div className="min-w-0 rounded-2xl bg-purple-50/70 p-4">
                 <p className="text-[12px] font-semibold text-zinc-500">
                   Raised
                 </p>
                 <p
-                  className={`${fredoka.className} mt-1 text-[20px] font-bold leading-none text-purple-700 sm:text-[24px]`}
+                  className={`${fredoka.className} mt-1 text-[18px] font-bold leading-tight wrap-break-words text-purple-700 sm:text-[24px]`}
                 >
                   {formatAmount(fundraising.total_raised, fundraising.currency)}
                 </p>
               </div>
-              <div className="rounded-2xl border border-purple-100 p-4">
+              <div className="min-w-0 rounded-2xl border border-purple-100 p-4">
                 <p className="text-[12px] font-semibold text-zinc-500">
                   Target
                 </p>
                 <p
-                  className={`${fredoka.className} mt-1 text-[20px] font-bold leading-none text-zinc-900 sm:text-[24px]`}
+                  className={`${fredoka.className} mt-1 text-[18px] font-bold leading-tight wrap-break-words text-zinc-900 sm:text-[24px]`}
                 >
                   {formatAmount(
                     fundraising.target_amount,
