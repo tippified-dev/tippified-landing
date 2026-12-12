@@ -58,7 +58,7 @@ export default function ExploreSearchBar() {
         onChange={(e) => setValue(e.target.value)}
         placeholder="Search campaigns by name…"
         autoComplete="off"
-        className="min-w-0 flex-1 bg-transparent text-[14px] font-medium text-zinc-900 outline-none placeholder:font-normal placeholder:text-zinc-400 [&::-webkit-search-cancel-button]:hidden"
+        className="min-w-0 flex-1 bg-transparent text-base font-medium text-zinc-900 outline-none placeholder:font-normal placeholder:text-zinc-400 [&::-webkit-search-cancel-button]:hidden"
       />
       {value ? (
         <button

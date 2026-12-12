@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { FiArrowUpRight, FiMapPin, FiX } from "react-icons/fi";
+import { FiArrowUpRight, FiClock, FiMapPin, FiX } from "react-icons/fi";
 
 export interface CampaignCardCampaign {
   id: number;
@@ -24,11 +24,9 @@ export interface CampaignCardCampaign {
 
 function formatCurrency(amount: string, currency: string): string {
   const numericAmount = Number(amount);
-
   if (!Number.isFinite(numericAmount)) {
     return `${currency} ${amount}`;
   }
-
   try {
     return new Intl.NumberFormat("en-NG", {
       style: "currency",
@@ -67,6 +65,16 @@ export default function CampaignCard({
           ),
         )
       : null;
+
+  // Same daysLeft you already had — just phrased for under the title.
+  const endsInLabel =
+    daysLeft === null
+      ? null
+      : daysLeft === 0
+        ? "Ends today"
+        : daysLeft === 1
+          ? "Ends in 1 day"
+          : `Ends in ${daysLeft} days`;
 
   useEffect(() => {
     if (!isExpanded) return;
@@ -127,21 +135,30 @@ export default function CampaignCard({
           aria-label={`View ${campaign.name} campaign`}
         >
           {campaign.category && (
-            <span className="mb-1.5 w-fit text-[10px] font-bold uppercase tracking-[0.12em] text-[#7138a8] sm:text-[11px]">
+            <span className="mb-1.5 w-fit text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#7138a8] sm:text-[11px]">
               {campaign.category.name}
             </span>
           )}
 
-          <h3 className="line-clamp-2 min-h-10 font-[Bricolage_Grotesque] text-[13px] font-bold leading-tight text-gray-950 transition group-hover:text-[#4b2185] sm:min-h-11 sm:text-[15px]">
+          {/* BOLDER title */}
+          <h3 className="line-clamp-2 min-h-10 font-[Bricolage_Grotesque] text-[15px] font-black leading-[1.2] tracking-tight text-gray-950 transition group-hover:text-[#4b2185] sm:min-h-11 sm:text-[17px]">
             {campaign.name}
           </h3>
 
-          <p className="mt-1 line-clamp-2 hidden text-[12px] leading-5 text-gray-500 sm:block sm:text-[13px]">
+          {/* Ends in — directly beneath the title */}
+          {endsInLabel && (
+            <p className="mt-1.5 flex items-center gap-1.5 text-[12px] font-extrabold text-[#7138a8] sm:text-[13px]">
+              <FiClock className="shrink-0" />
+              {endsInLabel}
+            </p>
+          )}
+
+          <p className="mt-1.5 line-clamp-2 hidden text-[12px] font-medium leading-5 text-gray-500 sm:block sm:text-[13px]">
             {campaign.about}
           </p>
 
           {campaign.location && (
-            <p className="mt-1.5 flex items-center gap-1 truncate text-[11px] text-gray-500">
+            <p className="mt-1.5 flex items-center gap-1 truncate text-[11px] font-semibold text-gray-500">
               <FiMapPin className="shrink-0 text-[#7138a8]" />
               {campaign.location}
             </p>
@@ -149,10 +166,10 @@ export default function CampaignCard({
 
           <div className="mt-3">
             <div className="flex items-end justify-between gap-2">
-              <p className="font-[Bricolage_Grotesque] text-[13px] font-bold leading-none text-gray-950 sm:text-[15px]">
+              <p className="font-[Bricolage_Grotesque] text-[14px] font-black leading-none text-gray-950 sm:text-[16px]">
                 {formatCurrency(campaign.total_raised, campaign.currency)}
               </p>
-              <p className="text-[10px] font-bold text-[#7138a8] sm:text-[11px]">
+              <p className="text-[11px] font-extrabold text-[#7138a8] sm:text-[12px]">
                 {progress.toFixed(0)}%
               </p>
             </div>
@@ -171,14 +188,14 @@ export default function CampaignCard({
               />
             </div>
 
-            <p className="mt-1.5 truncate text-[10px] text-gray-400 sm:text-[11px]">
+            <p className="mt-1.5 truncate text-[10px] font-semibold text-gray-400 sm:text-[11px]">
               of {formatCurrency(campaign.target_amount, campaign.currency)}{" "}
               goal
             </p>
           </div>
 
           <div className="mt-3 flex items-center justify-between border-t border-purple-50 pt-2.5">
-            <span className="max-w-[70%] truncate text-[11px] font-semibold text-gray-700">
+            <span className="max-w-[70%] truncate text-[11px] font-bold text-gray-700">
               {campaign.organisation.name}
             </span>
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#4b2185] text-white transition group-hover:bg-[#7138a8]">
