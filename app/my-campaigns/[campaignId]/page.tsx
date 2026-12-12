@@ -803,23 +803,23 @@ export default function CampaignDetailsPage() {
             </p>
 
             {/* Fundraising — compact */}
-            <div className="mt-5 grid grid-cols-2 gap-3">
-              <div className="min-w-0 rounded-2xl bg-purple-50/70 p-4">
-                <p className="text-[12px] font-semibold text-zinc-500">
+            <div className="mt-5 grid grid-cols-2 gap-2.5">
+              <div className="min-w-0 overflow-hidden rounded-2xl bg-purple-50/70 p-3">
+                <p className="text-[11px] font-semibold text-zinc-500">
                   Raised
                 </p>
                 <p
-                  className={`${fredoka.className} mt-1 text-[18px] font-bold leading-tight wrap-break-words text-purple-700 sm:text-[24px]`}
+                  className={`${fredoka.className} mt-1 text-[15px] font-bold leading-none break-all text-purple-700 sm:p-4 sm:text-[24px]`}
                 >
                   {formatAmount(fundraising.total_raised, fundraising.currency)}
                 </p>
               </div>
-              <div className="min-w-0 rounded-2xl border border-purple-100 p-4">
-                <p className="text-[12px] font-semibold text-zinc-500">
+              <div className="min-w-0 overflow-hidden rounded-2xl border border-purple-100 p-3">
+                <p className="text-[11px] font-semibold text-zinc-500">
                   Target
                 </p>
                 <p
-                  className={`${fredoka.className} mt-1 text-[18px] font-bold leading-tight wrap-break-words text-zinc-900 sm:text-[24px]`}
+                  className={`${fredoka.className} mt-1 text-[15px] font-bold leading-none break-all text-zinc-900 sm:p-4 sm:text-[24px]`}
                 >
                   {formatAmount(
                     fundraising.target_amount,
