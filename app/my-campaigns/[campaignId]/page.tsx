@@ -324,6 +324,13 @@ export default function CampaignDetailsPage() {
           );
         }
 
+        console.log("Campaign details after refresh:", {
+          status: data.campaign.status,
+          is_paused: data.campaign.is_paused,
+          paused_at: data.campaign.paused_at,
+          full_campaign: data.campaign,
+        });
+
         setCampaign(data.campaign);
         setSubscriptionActive(data.subscription_active);
       } catch (err: unknown) {
