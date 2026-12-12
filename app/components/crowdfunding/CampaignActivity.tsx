@@ -224,97 +224,133 @@ function TransactionDetails({
 }: {
   transaction: CampaignTransaction;
 }) {
+  const [isCollapsed, setIsCollapsed] = useState(false);
+
   const contributorName = transaction.contribution.is_anonymous
     ? "Anonymous supporter"
     : transaction.contribution.donor_name || "Supporter";
+
   return (
-    <article className="rounded-[20px] border border-purple-100 bg-white p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <article className="overflow-hidden rounded-[20px] border border-purple-100 bg-white">
+      {/* Card header — always visible */}
+      <button
+        type="button"
+        onClick={() => setIsCollapsed((current) => !current)}
+        aria-expanded={!isCollapsed}
+        aria-label={
+          isCollapsed
+            ? "Expand transaction details"
+            : "Collapse transaction details"
+        }
+        className="flex w-full items-center justify-between gap-3 p-5 text-left"
+      >
         <div className="min-w-0">
           <p
-            className={`${fredoka.className} text-[16px] font-bold text-zinc-900`}
+            className={`${fredoka.className} truncate text-[16px] font-bold text-zinc-900`}
           >
             {contributorName}
           </p>
-          <p className="mt-1 break-all font-mono text-[12px] text-zinc-400">
+          <p className="mt-1 truncate font-mono text-[12px] text-zinc-400">
             {transaction.reference}
           </p>
+          <p
+            className={`${fredoka.className} mt-2 text-[16px] font-bold text-zinc-900`}
+          >
+            {formatCurrency(transaction.amount, transaction.currency)}
+          </p>
         </div>
-        <StatusBadge status={transaction.status} />
-      </div>
 
-      <div className="mt-4 rounded-2xl bg-purple-50/70 p-4">
-        <p className="text-[11px] font-bold uppercase tracking-[1px] text-purple-700">
-          Transaction amount
-        </p>
-        <p
-          className={`${fredoka.className} mt-1 text-[22px] font-bold text-zinc-900`}
-        >
-          {formatCurrency(transaction.amount, transaction.currency)}
-        </p>
-      </div>
-
-      <div className="mt-2 grid gap-x-5 sm:grid-cols-2">
-        <DetailRow
-          label="Payment provider"
-          value={transaction.provider || "Not available"}
-        />
-        <DetailRow
-          label="Provider reference"
-          value={transaction.provider_reference || "Not available"}
-        />
-        <DetailRow
-          label="Contribution reference"
-          value={transaction.contribution.reference}
-        />
-        <div className="py-3">
-          <span className="text-[11px] font-bold uppercase tracking-[1px] text-zinc-400">
-            Contribution status
+        <div className="flex shrink-0 items-center gap-2">
+          <StatusBadge status={transaction.status} />
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-purple-100 text-zinc-600">
+            {isCollapsed ? (
+              <FiChevronDown size={17} />
+            ) : (
+              <FiChevronUp size={17} />
+            )}
           </span>
-          <div className="mt-2">
-            <StatusBadge status={transaction.contribution.status} />
+        </div>
+      </button>
+
+      {/* Card body — collapsible, same as comments modal */}
+      {!isCollapsed && (
+        <div className="px-5 pb-5">
+          <div className="rounded-2xl bg-purple-50/70 p-4">
+            <p className="text-[11px] font-bold uppercase tracking-[1px] text-purple-700">
+              Transaction amount
+            </p>
+            <p
+              className={`${fredoka.className} mt-1 text-[22px] font-bold text-zinc-900`}
+            >
+              {formatCurrency(transaction.amount, transaction.currency)}
+            </p>
           </div>
-        </div>
-        <DetailRow label="Created" value={formatDate(transaction.created_at)} />
-        <DetailRow
-          label="Last updated"
-          value={formatDate(transaction.updated_at)}
-        />
-        <DetailRow
-          label="Payment date"
-          value={formatDate(transaction.paid_at)}
-        />
-        <DetailRow
-          label="Contribution date"
-          value={formatDate(transaction.contribution.created_at)}
-        />
-      </div>
 
-      {transaction.contribution.message && (
-        <div className="mt-3 rounded-2xl border border-purple-100 bg-purple-50/40 p-4">
-          <p className="text-[11px] font-bold uppercase tracking-[1px] text-zinc-400">
-            Supporter message
-          </p>
-          <p className="mt-2 whitespace-pre-wrap wrap-break-words text-[14px] leading-6 text-zinc-600">
-            {transaction.contribution.message}
-          </p>
-        </div>
-      )}
+          <div className="mt-2 grid gap-x-5 sm:grid-cols-2">
+            <DetailRow
+              label="Payment provider"
+              value={transaction.provider || "Not available"}
+            />
+            <DetailRow
+              label="Provider reference"
+              value={transaction.provider_reference || "Not available"}
+            />
+            <DetailRow
+              label="Contribution reference"
+              value={transaction.contribution.reference}
+            />
+            <div className="py-3">
+              <span className="text-[11px] font-bold uppercase tracking-[1px] text-zinc-400">
+                Contribution status
+              </span>
+              <div className="mt-2">
+                <StatusBadge status={transaction.contribution.status} />
+              </div>
+            </div>
+            <DetailRow
+              label="Created"
+              value={formatDate(transaction.created_at)}
+            />
+            <DetailRow
+              label="Last updated"
+              value={formatDate(transaction.updated_at)}
+            />
+            <DetailRow
+              label="Payment date"
+              value={formatDate(transaction.paid_at)}
+            />
+            <DetailRow
+              label="Contribution date"
+              value={formatDate(transaction.contribution.created_at)}
+            />
+          </div>
 
-      {transaction.failure_reason && (
-        <div className="mt-3 rounded-2xl border border-purple-100 bg-purple-50/60 p-4">
-          <p className="text-[11px] font-bold uppercase tracking-[1px] text-purple-700">
-            Payment failure reason
-          </p>
-          <p className="mt-2 whitespace-pre-wrap wrap-break-words text-[14px] leading-6 text-zinc-700">
-            {transaction.failure_reason}
-          </p>
+          {transaction.contribution.message && (
+            <div className="mt-3 rounded-2xl border border-purple-100 bg-purple-50/40 p-4">
+              <p className="text-[11px] font-bold uppercase tracking-[1px] text-zinc-400">
+                Supporter message
+              </p>
+              <p className="mt-2 whitespace-pre-wrap wrap-break-words text-[14px] leading-6 text-zinc-600">
+                {transaction.contribution.message}
+              </p>
+            </div>
+          )}
+
+          {transaction.failure_reason && (
+            <div className="mt-3 rounded-2xl border border-purple-100 bg-purple-50/60 p-4">
+              <p className="text-[11px] font-bold uppercase tracking-[1px] text-purple-700">
+                Payment failure reason
+              </p>
+              <p className="mt-2 whitespace-pre-wrap wrap-break-words text-[14px] leading-6 text-zinc-700">
+                {transaction.failure_reason}
+              </p>
+            </div>
+          )}
         </div>
       )}
     </article>
   );
 }
-
 export default function CampaignActivity({
   campaignId,
   campaignSlug,
