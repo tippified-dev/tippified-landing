@@ -1930,7 +1930,7 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
 
               <p className="mt-1 text-xs leading-5 text-gray-400">
                 Only people who have successfully supported this campaign can
-                comment.
+                post comments.
               </p>
 
               <input
