@@ -1661,7 +1661,7 @@ export default function CampaignDetailsPage() {
                 </div>
               )}
 
-              {campaign?.status.value === "active" && (
+              {(campaign?.status.value === "active" || campaign.is_paused) && (
                 <button
                   type="button"
                   onClick={() =>

@@ -17,13 +17,13 @@ import {
   FiHelpCircle,
   FiHome,
   FiLogOut,
+  FiUser,
   FiMenu,
   FiPlus,
   FiSettings,
   FiShield,
   FiTarget,
   FiTrendingUp,
-  FiUser,
   FiUsers,
   FiX,
 } from "react-icons/fi";
@@ -43,10 +43,6 @@ interface CrowdfundingAccount {
   representative_position?: string;
   city?: string;
   country?: string;
-  about?: string;
-  slug?: string | null;
-  logo_url?: string | null;
-  cover_image_url?: string | null;
   is_email_verified?: boolean;
   created_at?: string;
 }
@@ -533,14 +529,15 @@ export default function CrowdfundingDashboard() {
   const [organizationKYCRejectionReason, setOrganizationKYCRejectionReason] =
     useState("");
 
-  const [recentContributions, setRecentContributions] = useState<
-    RecentContribution[]
-  >([]);
+    const [recentContributions, setRecentContributions] = useState<
+  RecentContribution[]
+>([]);
 
-  const [recentContributionsLoading, setRecentContributionsLoading] =
-    useState(false);
+const [recentContributionsLoading, setRecentContributionsLoading] =
+  useState(false);
 
-  const [recentContributionsError, setRecentContributionsError] = useState("");
+const [recentContributionsError, setRecentContributionsError] =
+  useState("");
 
   const fetchAccount = useCallback(async () => {
     setLoading(true);
@@ -908,46 +905,50 @@ export default function CrowdfundingDashboard() {
     }
   }, [account?.account_type, fetchCampaignStats]);
 
+
   const fetchRecentContributions = useCallback(async () => {
-    setRecentContributionsLoading(true);
-    setRecentContributionsError("");
+  setRecentContributionsLoading(true);
+  setRecentContributionsError("");
 
-    try {
-      const response = await fetch(
-        `${API_BASE_URL}/api/crowdfunding/organization/recent-contributions/`,
-        {
-          method: "GET",
-          credentials: "include",
-          cache: "no-store",
-          headers: {
-            Accept: "application/json",
-          },
+  try {
+    const response = await fetch(
+      `${API_BASE_URL}/api/crowdfunding/organization/recent-contributions/`,
+      {
+        method: "GET",
+        credentials: "include",
+        cache: "no-store",
+        headers: {
+          Accept: "application/json",
         },
-      );
+      },
+    );
 
-      const data: RecentContributionsResponse = await response.json();
+    const data: RecentContributionsResponse = await response.json();
 
-      if (!response.ok || !data.success || !Array.isArray(data.results)) {
-        throw new Error("Unable to retrieve recent contributions.");
-      }
-
-      setRecentContributions(data.results);
-    } catch (error) {
-      setRecentContributionsError(
-        error instanceof Error
-          ? error.message
-          : "Unable to load recent contributions.",
-      );
-    } finally {
-      setRecentContributionsLoading(false);
+    if (!response.ok || !data.success || !Array.isArray(data.results)) {
+      throw new Error("Unable to retrieve recent contributions.");
     }
-  }, []);
 
-  useEffect(() => {
-    if (account?.account_type === "organisation") {
-      void fetchRecentContributions();
-    }
-  }, [account?.account_type, fetchRecentContributions]);
+    setRecentContributions(data.results);
+  } catch (error) {
+    setRecentContributionsError(
+      error instanceof Error
+        ? error.message
+        : "Unable to load recent contributions.",
+    );
+  } finally {
+    setRecentContributionsLoading(false);
+  }
+}, []);
+
+
+useEffect(() => {
+  if (account?.account_type === "organisation") {
+    void fetchRecentContributions();
+  }
+}, [account?.account_type, fetchRecentContributions]);
+
+
 
   const handleSaveBankAccount = async (
     event: React.FormEvent<HTMLFormElement>,
@@ -1026,6 +1027,9 @@ export default function CrowdfundingDashboard() {
       setBankAccountLoading(false);
     }
   };
+
+
+
 
   if (loading) {
     return (
@@ -2014,157 +2018,156 @@ export default function CrowdfundingDashboard() {
           </section>
 
           {/* RECENT CONTRIBUTIONS */}
-          {campaignStats.activeCampaigns > 0 && (
-            <section className="mt-8 overflow-hidden rounded-3xl border border-zinc-100 bg-white p-6 shadow-[0_8px_35px_-28px_rgba(88,28,135,0.25)] md:p-8">
-              {/* HEADER */}
-              <div className="flex items-center justify-between gap-4">
-                <div>
-                  <h3
-                    className={`${fredoka.className} text-[18px] font-bold leading-7 text-[#190D2E]`}
-                  >
-                    Recent contributions
-                  </h3>
+{campaignStats.activeCampaigns > 0 && (
+  <section className="mt-8 overflow-hidden rounded-3xl border border-zinc-100 bg-white p-6 shadow-[0_8px_35px_-28px_rgba(88,28,135,0.25)] md:p-8">
+    {/* HEADER */}
+    <div className="flex items-center justify-between gap-4">
+      <div>
+        <h3
+          className={`${fredoka.className} text-[18px] font-bold leading-7 text-[#190D2E]`}
+        >
+          Recent contributions
+        </h3>
 
-                  <p className="mt-1.5 text-sm leading-6 text-zinc-400">
-                    The latest support across your active campaigns.
-                  </p>
-                </div>
+        <p className="mt-1.5 text-sm leading-6 text-zinc-400">
+          The latest support across your active campaigns.
+        </p>
+      </div>
 
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-purple-50 text-[#7C3AED]">
-                  <FiCreditCard size={20} />
-                </div>
+      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-purple-50 text-[#7C3AED]">
+        <FiCreditCard size={20} />
+      </div>
+    </div>
+
+    {/* LOADING STATE */}
+    {recentContributionsLoading && (
+      <div className="mt-7 space-y-4">
+        {[1, 2, 3].map((item) => (
+          <div
+            key={item}
+            className="flex animate-pulse items-center gap-3 rounded-2xl bg-[#FCFAFF] p-4"
+          >
+            <div className="h-11 w-11 shrink-0 rounded-full bg-purple-100" />
+
+            <div className="min-w-0 flex-1 space-y-2">
+              <div className="h-3 w-28 rounded bg-purple-100" />
+              <div className="h-2.5 w-40 max-w-full rounded bg-zinc-100" />
+            </div>
+
+            <div className="h-4 w-20 rounded bg-purple-100" />
+          </div>
+        ))}
+      </div>
+    )}
+
+    {/* ERROR STATE */}
+    {!recentContributionsLoading &&
+      recentContributionsError && (
+        <div className="mt-7 rounded-2xl border border-red-100 bg-red-50 px-5 py-6 text-center">
+          <p className="text-sm text-red-600">
+            {recentContributionsError}
+          </p>
+
+          <button
+            type="button"
+            onClick={() => void fetchRecentContributions()}
+            className="mt-3 text-sm font-semibold text-[#6D28D9] hover:text-[#4C1D95]"
+          >
+            Try again
+          </button>
+        </div>
+      )}
+
+    {/* EMPTY STATE */}
+    {!recentContributionsLoading &&
+      !recentContributionsError &&
+      recentContributions.length === 0 && (
+        <div className="mt-7 flex min-h-40 flex-col items-center justify-center rounded-2xl bg-[#FCFAFF] px-6 py-8 text-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white text-[#8B5CF6] shadow-sm">
+            <FiUsers size={21} />
+          </div>
+
+          <h4
+            className={`${fredoka.className} mt-4 text-[15px] font-bold text-[#190D2E]`}
+          >
+            Your first contribution is on its way
+          </h4>
+
+          <p className="mt-1.5 max-w-sm text-[13px] leading-6 text-zinc-400">
+            When supporters contribute to your active campaigns,
+            their activity will appear here.
+          </p>
+        </div>
+      )}
+
+    {/* CONTRIBUTION LIST */}
+    {!recentContributionsLoading &&
+      !recentContributionsError &&
+      recentContributions.length > 0 && (
+        <div className="mt-7 divide-y divide-zinc-100">
+          {recentContributions.map((contribution) => (
+            <div
+              key={contribution.id}
+              className="flex items-center gap-3 py-4 first:pt-0 last:pb-0"
+            >
+              {/* AVATAR */}
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-purple-50 text-[#7C3AED]">
+                <FiUser size={19} />
               </div>
 
-              {/* LOADING STATE */}
-              {recentContributionsLoading && (
-                <div className="mt-7 space-y-4">
-                  {[1, 2, 3].map((item) => (
-                    <div
-                      key={item}
-                      className="flex animate-pulse items-center gap-3 rounded-2xl bg-[#FCFAFF] p-4"
-                    >
-                      <div className="h-11 w-11 shrink-0 rounded-full bg-purple-100" />
+              {/* CONTRIBUTOR DETAILS */}
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold text-[#190D2E]">
+                  {contribution.is_anonymous
+                    ? "Anonymous supporter"
+                    : contribution.contributor_name}
+                </p>
 
-                      <div className="min-w-0 flex-1 space-y-2">
-                        <div className="h-3 w-28 rounded bg-purple-100" />
-                        <div className="h-2.5 w-40 max-w-full rounded bg-zinc-100" />
-                      </div>
+                <p className="mt-1 truncate text-xs text-zinc-500">
+                  {contribution.campaign_name}
+                </p>
 
-                      <div className="h-4 w-20 rounded bg-purple-100" />
-                    </div>
-                  ))}
-                </div>
-              )}
+                <p className="mt-1 text-[11px] text-zinc-400">
+                  {formatContributionDate(contribution.contributed_at)}
+                </p>
+              </div>
 
-              {/* ERROR STATE */}
-              {!recentContributionsLoading && recentContributionsError && (
-                <div className="mt-7 rounded-2xl border border-red-100 bg-red-50 px-5 py-6 text-center">
-                  <p className="text-sm text-red-600">
-                    {recentContributionsError}
-                  </p>
+              {/* CONTRIBUTION AMOUNT */}
+              <div className="shrink-0 text-right">
+                <p className="text-sm font-bold tabular-nums text-emerald-600">
+                  +
+                  {formatContributionAmount(
+                    contribution.amount,
+                    contribution.currency,
+                  )}
+                </p>
 
-                  <button
-                    type="button"
-                    onClick={() => void fetchRecentContributions()}
-                    className="mt-3 text-sm font-semibold text-[#6D28D9] hover:text-[#4C1D95]"
-                  >
-                    Try again
-                  </button>
-                </div>
-              )}
+                <p className="mt-1 text-[10px] font-medium text-zinc-400">
+                  Successful
+                </p>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
 
-              {/* EMPTY STATE */}
-              {!recentContributionsLoading &&
-                !recentContributionsError &&
-                recentContributions.length === 0 && (
-                  <div className="mt-7 flex min-h-40 flex-col items-center justify-center rounded-2xl bg-[#FCFAFF] px-6 py-8 text-center">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white text-[#8B5CF6] shadow-sm">
-                      <FiUsers size={21} />
-                    </div>
+    {/* FOOTER */}
+    {!recentContributionsLoading &&
+      !recentContributionsError &&
+      recentContributions.length > 0 && (
+        <div className="mt-6 flex items-center justify-between border-t border-zinc-100 pt-4">
+          <p className="text-xs text-zinc-400">
+            Showing latest {recentContributions.length} contributions
+          </p>
 
-                    <h4
-                      className={`${fredoka.className} mt-4 text-[15px] font-bold text-[#190D2E]`}
-                    >
-                      Your first contribution is on its way
-                    </h4>
-
-                    <p className="mt-1.5 max-w-sm text-[13px] leading-6 text-zinc-400">
-                      When supporters contribute to your active campaigns, their
-                      activity will appear here.
-                    </p>
-                  </div>
-                )}
-
-              {/* CONTRIBUTION LIST */}
-              {!recentContributionsLoading &&
-                !recentContributionsError &&
-                recentContributions.length > 0 && (
-                  <div className="mt-7 divide-y divide-zinc-100">
-                    {recentContributions.map((contribution) => (
-                      <div
-                        key={contribution.id}
-                        className="flex items-center gap-3 py-4 first:pt-0 last:pb-0"
-                      >
-                        {/* AVATAR */}
-                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-purple-50 text-[#7C3AED]">
-                          <FiUser size={19} />
-                        </div>
-
-                        {/* CONTRIBUTOR DETAILS */}
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-semibold text-[#190D2E]">
-                            {contribution.is_anonymous
-                              ? "Anonymous supporter"
-                              : contribution.contributor_name}
-                          </p>
-
-                          <p className="mt-1 truncate text-xs text-zinc-500">
-                            {contribution.campaign_name}
-                          </p>
-
-                          <p className="mt-1 text-[11px] text-zinc-400">
-                            {formatContributionDate(
-                              contribution.contributed_at,
-                            )}
-                          </p>
-                        </div>
-
-                        {/* CONTRIBUTION AMOUNT */}
-                        <div className="shrink-0 text-right">
-                          <p className="text-sm font-bold tabular-nums text-emerald-600">
-                            +
-                            {formatContributionAmount(
-                              contribution.amount,
-                              contribution.currency,
-                            )}
-                          </p>
-
-                          <p className="mt-1 text-[10px] font-medium text-zinc-400">
-                            Successful
-                          </p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-              {/* FOOTER */}
-              {!recentContributionsLoading &&
-                !recentContributionsError &&
-                recentContributions.length > 0 && (
-                  <div className="mt-6 flex items-center justify-between border-t border-zinc-100 pt-4">
-                    <p className="text-xs text-zinc-400">
-                      Showing latest {recentContributions.length} contributions
-                    </p>
-
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#7C3AED]">
-                      Live activity
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                    </span>
-                  </div>
-                )}
-            </section>
-          )}
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#7C3AED]">
+            Live activity
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+          </span>
+        </div>
+      )}
+  </section>
+)}
           {/* FOOTER */}
           <footer className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-zinc-100 py-8 text-center sm:flex-row sm:text-left">
             <p className="text-xs leading-5 text-zinc-400">
