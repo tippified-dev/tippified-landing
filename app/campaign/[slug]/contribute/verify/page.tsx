@@ -280,7 +280,7 @@ export default function CampaignContributionVerificationPage() {
 
 Campaign: ${campaign?.name || "Campaign"}
 
-Join me in supporting this cause.`;
+You can also support this cause using this link.`;
 
   const completeShareText = `${shareText}
 
@@ -794,12 +794,15 @@ ${shareUrl}`;
           <div
             ref={certificateRef}
             style={{
-              position: "fixed",
-              left: "-20000px",
+              position: "absolute",
+              left: "0",
               top: 0,
               width: "1200px",
               height: "1600px",
               padding: "55px",
+              opacity: 0,
+              pointerEvents: "none",
+              zIndex: -1,
               background: "#FBF9F5",
               color: "#24133D",
               fontFamily: "Georgia, serif",
