@@ -13,7 +13,6 @@ import {
   FiCheckCircle,
   FiClock,
   FiCopy,
-  FiDollarSign,
   FiExternalLink,
   FiFileText,
   FiMapPin,
@@ -116,16 +115,13 @@ interface CampaignDetails {
   view_count: number;
   unique_view_count: number;
   about: string;
-
   category: {
     id: number;
     name: string;
     slug: string;
     description: string;
   } | null;
-
   location: string;
-
   fundraising: {
     target_amount: string;
     total_raised: string;
@@ -133,15 +129,9 @@ interface CampaignDetails {
     progress_percentage: number;
     disbursement_mode: string;
   };
-
   banner_url: string | null;
   gallery: CampaignImage[];
-
-  contact: {
-    phone: string;
-    address: string;
-  };
-
+  contact: { phone: string; address: string };
   dates: {
     start_date: string | null;
     end_date: string | null;
@@ -150,17 +140,14 @@ interface CampaignDetails {
     created_at: string;
     updated_at: string;
   };
-
   status: {
     value: string;
     label: string;
     reviewed_at: string | null;
     rejection_reason: string | null;
   };
-
   documents: CampaignDocument[];
   payout_arrangements: PayoutArrangement[];
-
   allow_public_sharing: boolean;
   is_featured: boolean;
   is_paused: boolean;
@@ -178,11 +165,7 @@ interface CampaignDetailsResponse {
 
 function formatAmount(amount: string, currency: string): string {
   const value = Number(amount);
-
-  if (!Number.isFinite(value)) {
-    return `${currency} ${amount}`;
-  }
-
+  if (!Number.isFinite(value)) return `${currency} ${amount}`;
   return new Intl.NumberFormat("en", {
     style: "currency",
     currency,
@@ -192,13 +175,8 @@ function formatAmount(amount: string, currency: string): string {
 
 function formatDate(date: string | null): string {
   if (!date) return "Not available";
-
   const parsedDate = new Date(date);
-
-  if (Number.isNaN(parsedDate.getTime())) {
-    return "Not available";
-  }
-
+  if (Number.isNaN(parsedDate.getTime())) return "Not available";
   return parsedDate.toLocaleDateString("en", {
     day: "numeric",
     month: "long",
@@ -215,11 +193,11 @@ function formatLabel(value: string): string {
 
 function InformationRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex flex-col gap-1.5 border-b border-gray-100 py-4 last:border-0 last:pb-0">
-      <span className="text-[12px] font-bold uppercase tracking-[1.2px] text-gray-400">
+    <div className="flex items-start justify-between gap-4 py-3.5">
+      <span className="shrink-0 text-[13px] font-medium text-zinc-500">
         {label}
       </span>
-      <span className="wrap-break-words text-[15px] font-semibold leading-6 text-gray-900">
+      <span className="wrap-break-words text-right text-[14px] font-semibold leading-5 text-zinc-900">
         {value || "Not provided"}
       </span>
     </div>
@@ -238,45 +216,62 @@ function SectionCard({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-3x1 border border-gray-200 bg-white p-6 md:p-8">
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex items-start gap-4">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-purple-50 text-purple-700">
-            <Icon size={20} />
-          </div>
-          <div>
-            <h2
-              className={`${fredoka.className} text-[20px] font-bold leading-7 text-gray-900 md:text-[22px]`}
-            >
-              {title}
-            </h2>
-            {subtitle && (
-              <p className="mt-1 text-sm leading-6 text-gray-500">{subtitle}</p>
-            )}
-          </div>
+    <section className="rounded-[20px] border border-purple-100 bg-white p-5 shadow-[0_8px_30px_rgba(109,40,217,0.06)] sm:p-6">
+      <div className="flex items-start gap-3">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-purple-50 text-purple-700">
+          <Icon size={18} />
+        </div>
+        <div className="min-w-0">
+          <h2
+            className={`${fredoka.className} text-[17px] font-bold leading-6 text-zinc-900`}
+          >
+            {title}
+          </h2>
+          {subtitle && (
+            <p className="mt-0.5 text-[13px] leading-5 text-zinc-500">
+              {subtitle}
+            </p>
+          )}
         </div>
       </div>
-      <div className="mt-7">{children}</div>
+      <div className="mt-5">{children}</div>
     </section>
+  );
+}
+
+function Notice({
+  tone = "purple",
+  children,
+}: {
+  tone?: "purple" | "neutral";
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      className={`flex items-start gap-2 rounded-xl border px-3 py-2.5 text-[13px] leading-5 ${
+        tone === "purple"
+          ? "border-purple-100 bg-purple-50/60 text-purple-900"
+          : "border-zinc-200 bg-zinc-50 text-zinc-700"
+      }`}
+    >
+      {children}
+    </div>
   );
 }
 
 export default function CampaignDetailsPage() {
   const params = useParams<{ campaignId: string }>();
   const campaignId = params.campaignId;
-
   const router = useRouter();
 
   const [campaignActionLoading, setCampaignActionLoading] = useState<
     "pause" | "resume" | "delete" | null
   >(null);
-
   const [campaignActionError, setCampaignActionError] = useState("");
   const [campaignActionSuccess, setCampaignActionSuccess] = useState("");
   const [renewalLoading, setRenewalLoading] = useState(false);
   const [renewalError, setRenewalError] = useState("");
   const [renewalSuccess, setRenewalSuccess] = useState("");
-
   const [campaign, setCampaign] = useState<CampaignDetails | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -287,15 +282,9 @@ export default function CampaignDetailsPage() {
   );
   const [placementRequestLoading, setPlacementRequestLoading] = useState<
     Record<PlacementType, boolean>
-  >({
-    featured: false,
-    urgent: false,
-    critical: false,
-  });
-
+  >({ featured: false, urgent: false, critical: false });
   const [placementRequestError, setPlacementRequestError] = useState("");
   const [placementRequestSuccess, setPlacementRequestSuccess] = useState("");
-
   const [announcementMessage, setAnnouncementMessage] = useState("");
   const [announcementLoading, setAnnouncementLoading] = useState(false);
   const [announcementSaving, setAnnouncementSaving] = useState(false);
@@ -305,38 +294,20 @@ export default function CampaignDetailsPage() {
 
   useEffect(() => {
     if (!campaignId) return;
-
     async function fetchCampaign() {
       try {
         setLoading(true);
         setError("");
-
         const response = await fetch(
           `${API_BASE_URL}/api/crowdfunding/my-campaigns/${campaignId}/`,
-          {
-            method: "GET",
-            credentials: "include",
-            cache: "no-store",
-          },
+          { method: "GET", credentials: "include", cache: "no-store" },
         );
-
         const data = (await response.json()) as CampaignDetailsResponse;
-
         if (!response.ok || !data.success) {
           throw new Error(
             data.message || "Unable to retrieve campaign details.",
           );
         }
-
-        console.log("campaign dates from api:", data.campaign.dates);
-
-        console.log("Campaign details after refresh:", {
-          status: data.campaign.status,
-          is_paused: data.campaign.is_paused,
-          paused_at: data.campaign.paused_at,
-          full_campaign: data.campaign,
-        });
-
         setCampaign(data.campaign);
         setSubscriptionActive(data.subscription_active);
       } catch (err: unknown) {
@@ -349,20 +320,16 @@ export default function CampaignDetailsPage() {
         setLoading(false);
       }
     }
-
     void fetchCampaign();
   }, [campaignId]);
 
   useEffect(() => {
     if (!campaignId) return;
-
     const controller = new AbortController();
-
     async function fetchAnnouncement() {
       try {
         setAnnouncementLoading(true);
         setAnnouncementError("");
-
         const response = await fetch(
           `${API_BASE_URL}/api/crowdfunding/my-campaigns/${campaignId}/announcement/`,
           {
@@ -372,32 +339,23 @@ export default function CampaignDetailsPage() {
             signal: controller.signal,
           },
         );
-
         const data = (await response.json()) as CampaignAnnouncementResponse;
-
-        if (!response.ok) {
+        if (!response.ok)
           throw new Error("Unable to load campaign announcement.");
-        }
-
         setAnnouncement(data.announcement);
         setAnnouncementMessage(data.announcement?.message ?? "");
       } catch (err: unknown) {
         if (err instanceof Error && err.name === "AbortError") return;
-
         setAnnouncementError(
           err instanceof Error
             ? err.message
             : "Unable to load campaign announcement.",
         );
       } finally {
-        if (!controller.signal.aborted) {
-          setAnnouncementLoading(false);
-        }
+        if (!controller.signal.aborted) setAnnouncementLoading(false);
       }
     }
-
     void fetchAnnouncement();
-
     return () => controller.abort();
   }, [campaignId]);
 
@@ -405,25 +363,19 @@ export default function CampaignDetailsPage() {
     event: React.FormEvent<HTMLFormElement>,
   ) => {
     event.preventDefault();
-
     const message = announcementMessage.trim();
-
     if (!message) {
       setAnnouncementError("Please enter an announcement.");
       return;
     }
-
     if (message.length > 500) {
       setAnnouncementError("Announcement cannot exceed 500 characters.");
       return;
     }
-
     try {
       setAnnouncementSaving(true);
       setAnnouncementError("");
       setAnnouncementSuccess("");
-
-      // Obtain the CSRF token
       const csrfResponse = await fetch(
         `${API_BASE_URL}/api/crowdfunding/csrf/`,
         {
@@ -432,16 +384,10 @@ export default function CampaignDetailsPage() {
           cache: "no-store",
         },
       );
-
-      const csrfData = (await csrfResponse.json()) as {
-        csrfToken?: unknown;
-      };
-
+      const csrfData = (await csrfResponse.json()) as { csrfToken?: unknown };
       if (!csrfResponse.ok || typeof csrfData.csrfToken !== "string") {
         throw new Error("Unable to obtain CSRF protection token.");
       }
-
-      // Publish or update the announcement
       const response = await fetch(
         `${API_BASE_URL}/api/crowdfunding/my-campaigns/${campaignId}/announcement/`,
         {
@@ -454,13 +400,10 @@ export default function CampaignDetailsPage() {
           body: JSON.stringify({ message }),
         },
       );
-
       const data = (await response.json()) as CampaignAnnouncementResponse;
-
       if (!response.ok || !data.announcement) {
         throw new Error("Unable to publish your announcement.");
       }
-
       setAnnouncement(data.announcement);
       setAnnouncementMessage(data.announcement.message);
       setAnnouncementSuccess("Your announcement has been published.");
@@ -477,12 +420,10 @@ export default function CampaignDetailsPage() {
 
   const handleCampaignPause = async (action: "pause" | "resume") => {
     if (!campaign) return;
-
     try {
       setCampaignActionLoading(action);
       setCampaignActionError("");
       setCampaignActionSuccess("");
-
       const csrfResponse = await fetch(
         `${API_BASE_URL}/api/crowdfunding/csrf/`,
         {
@@ -491,15 +432,10 @@ export default function CampaignDetailsPage() {
           cache: "no-store",
         },
       );
-
-      const csrfData = (await csrfResponse.json()) as {
-        csrfToken?: unknown;
-      };
-
+      const csrfData = (await csrfResponse.json()) as { csrfToken?: unknown };
       if (!csrfResponse.ok || typeof csrfData.csrfToken !== "string") {
         throw new Error("Unable to obtain CSRF protection token.");
       }
-
       const response = await fetch(
         `${API_BASE_URL}/api/crowdfunding/campaigns/pause/`,
         {
@@ -509,27 +445,17 @@ export default function CampaignDetailsPage() {
             "Content-Type": "application/json",
             "X-CSRFToken": csrfData.csrfToken,
           },
-          body: JSON.stringify({
-            campaign_id: campaign.id,
-            action,
-          }),
+          body: JSON.stringify({ campaign_id: campaign.id, action }),
         },
       );
-
       const data = (await response.json()) as {
         success: boolean;
         detail?: string;
-        campaign?: {
-          id: number;
-          is_paused: boolean;
-          paused_at: string | null;
-        };
+        campaign?: { id: number; is_paused: boolean; paused_at: string | null };
       };
-
       if (!response.ok || !data.success || !data.campaign) {
         throw new Error(data.detail || "Unable to update campaign status.");
       }
-
       setCampaign((current) =>
         current
           ? {
@@ -539,7 +465,6 @@ export default function CampaignDetailsPage() {
             }
           : current,
       );
-
       setCampaignActionSuccess(
         data.detail ||
           (action === "pause"
@@ -559,12 +484,10 @@ export default function CampaignDetailsPage() {
 
   const handleCampaignDelete = async () => {
     if (!campaign) return;
-
     try {
       setCampaignActionLoading("delete");
       setCampaignActionError("");
       setCampaignActionSuccess("");
-
       const csrfResponse = await fetch(
         `${API_BASE_URL}/api/crowdfunding/csrf/`,
         {
@@ -573,15 +496,10 @@ export default function CampaignDetailsPage() {
           cache: "no-store",
         },
       );
-
-      const csrfData = (await csrfResponse.json()) as {
-        csrfToken?: unknown;
-      };
-
+      const csrfData = (await csrfResponse.json()) as { csrfToken?: unknown };
       if (!csrfResponse.ok || typeof csrfData.csrfToken !== "string") {
         throw new Error("Unable to obtain CSRF protection token.");
       }
-
       const response = await fetch(
         `${API_BASE_URL}/api/crowdfunding/campaigns/delete/`,
         {
@@ -591,21 +509,16 @@ export default function CampaignDetailsPage() {
             "Content-Type": "application/json",
             "X-CSRFToken": csrfData.csrfToken,
           },
-          body: JSON.stringify({
-            campaign_id: campaign.id,
-          }),
+          body: JSON.stringify({ campaign_id: campaign.id }),
         },
       );
-
       const data = (await response.json()) as {
         success: boolean;
         detail?: string;
       };
-
       if (!response.ok || !data.success) {
         throw new Error(data.detail || "Unable to delete campaign.");
       }
-
       setShowDeleteConfirmation(false);
       router.push("/my-campaigns");
     } catch (err: unknown) {
@@ -619,12 +532,10 @@ export default function CampaignDetailsPage() {
 
   const handleCampaignRenewal = async () => {
     if (!campaign) return;
-
     try {
       setRenewalLoading(true);
       setRenewalError("");
       setRenewalSuccess("");
-
       const csrfResponse = await fetch(
         `${API_BASE_URL}/api/crowdfunding/csrf/`,
         {
@@ -633,15 +544,10 @@ export default function CampaignDetailsPage() {
           cache: "no-store",
         },
       );
-
-      const csrfData = (await csrfResponse.json()) as {
-        csrfToken?: unknown;
-      };
-
+      const csrfData = (await csrfResponse.json()) as { csrfToken?: unknown };
       if (!csrfResponse.ok || typeof csrfData.csrfToken !== "string") {
         throw new Error("Unable to obtain CSRF protection token.");
       }
-
       const response = await fetch(
         `${API_BASE_URL}/api/crowdfunding/campaigns/renew/`,
         {
@@ -651,12 +557,9 @@ export default function CampaignDetailsPage() {
             "Content-Type": "application/json",
             "X-CSRFToken": csrfData.csrfToken,
           },
-          body: JSON.stringify({
-            campaign_id: campaign.id,
-          }),
+          body: JSON.stringify({ campaign_id: campaign.id }),
         },
       );
-
       const data = (await response.json()) as {
         success?: boolean;
         message?: string;
@@ -668,11 +571,9 @@ export default function CampaignDetailsPage() {
           is_paused: boolean;
         };
       };
-
       if (!response.ok || !data.success || !data.campaign) {
         throw new Error(data.detail || "Unable to renew this campaign.");
       }
-
       setCampaign((current) =>
         current
           ? {
@@ -686,7 +587,6 @@ export default function CampaignDetailsPage() {
             }
           : current,
       );
-
       setRenewalSuccess(
         data.message ||
           "Campaign successfully renewed for another three months.",
@@ -704,16 +604,13 @@ export default function CampaignDetailsPage() {
 
   const handlePlacementRequest = async (placementType: PlacementType) => {
     if (!campaignId || !campaign) return;
-
     try {
       setPlacementRequestLoading((current) => ({
         ...current,
         [placementType]: true,
       }));
-
       setPlacementRequestError("");
       setPlacementRequestSuccess("");
-
       const csrfResponse = await fetch(
         `${API_BASE_URL}/api/crowdfunding/csrf/`,
         {
@@ -722,15 +619,10 @@ export default function CampaignDetailsPage() {
           cache: "no-store",
         },
       );
-
-      const csrfData = (await csrfResponse.json()) as {
-        csrfToken?: unknown;
-      };
-
+      const csrfData = (await csrfResponse.json()) as { csrfToken?: unknown };
       if (!csrfResponse.ok || typeof csrfData.csrfToken !== "string") {
         throw new Error("Unable to obtain CSRF protection token.");
       }
-
       const response = await fetch(
         `${API_BASE_URL}/api/crowdfunding/campaigns/placement-request/`,
         {
@@ -746,18 +638,14 @@ export default function CampaignDetailsPage() {
           }),
         },
       );
-
       const data = (await response.json()) as CampaignPlacementResponse;
-
       if (!response.ok || !data.success || !data.placement) {
         throw new Error(
           data.message || "Unable to submit your placement request.",
         );
       }
-
       const placement = data.placement;
       const status = formatLabel(placement.status);
-
       if (placement.status === "rejected") {
         setPlacementRequestError(
           `${status}. ${
@@ -768,11 +656,9 @@ export default function CampaignDetailsPage() {
         );
         return;
       }
-
       const expiryMessage = placement.expires_at
         ? ` Placement expires on ${formatDate(placement.expires_at)}.`
         : "";
-
       setPlacementRequestSuccess(
         `${data.message || `Your ${placementType} placement request was processed.`} Status: ${status}.${expiryMessage}`,
       );
@@ -793,22 +679,14 @@ export default function CampaignDetailsPage() {
   if (loading) {
     return (
       <main
-        className={`${bricolage.className} min-h-screen bg-[#F8F8FC] px-4 py-8 sm:px-6 lg:px-10`}
+        className={`${bricolage.className} min-h-screen bg-white px-4 py-6 pb-22 sm:px-6`}
       >
-        <div className="mx-auto max-w-6xl">
-          <div className="mb-8 h-5 w-40 animate-pulse rounded bg-gray-200" />
-          <div className="mb-6 h-10 w-3/4 animate-pulse rounded bg-gray-200" />
-          <div className="mb-8 h-64 animate-pulse rounded-[28px] bg-gray-200 sm:h-105" />
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-            <div className="space-y-6 lg:col-span-2">
-              <div className="h-64 animate-pulse rounded-3x1 bg-white" />
-              <div className="h-64 animate-pulse rounded-3x1 bg-white" />
-            </div>
-            <div className="h-96 animate-pulse rounded-3x1 bg-white" />
-          </div>
-          <p className="mt-8 text-center text-[15px] font-medium text-gray-500">
-            Loading campaign details...
-          </p>
+        <div className="mx-auto max-w-6xl space-y-4">
+          <div className="h-4 w-32 animate-pulse rounded-full bg-purple-100" />
+          <div className="h-8 w-3/4 animate-pulse rounded-full bg-purple-100" />
+          <div className="h-52 animate-pulse rounded-[20px] bg-purple-50 sm:h-72" />
+          <div className="h-44 animate-pulse rounded-[20px] bg-purple-50" />
+          <div className="h-44 animate-pulse rounded-[20px] bg-purple-50" />
         </div>
       </main>
     );
@@ -817,25 +695,25 @@ export default function CampaignDetailsPage() {
   if (error || !campaign) {
     return (
       <main
-        className={`${bricolage.className} min-h-screen bg-[#F8F8FC] px-4 py-16`}
+        className={`${bricolage.className} min-h-screen bg-white px-4 py-14 pb-22`}
       >
-        <div className="mx-auto max-w-xl rounded-[28px] border border-gray-200 bg-white p-8 text-center shadow-xl shadow-purple-100/40 md:p-10">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-red-50 text-red-500">
-            <FiAlertCircle size={26} />
+        <div className="mx-auto max-w-md rounded-[20px] border border-purple-100 bg-white p-6 text-center shadow-[0_8px_30px_rgba(109,40,217,0.06)]">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-purple-50 text-purple-700">
+            <FiAlertCircle size={24} />
           </div>
           <h1
-            className={`${fredoka.className} mt-6 text-[24px] font-bold leading-tight text-gray-900`}
+            className={`${fredoka.className} mt-4 text-[22px] font-bold text-zinc-900`}
           >
             Unable to load campaign
           </h1>
-          <p className="mt-3 text-[15px] leading-7 text-gray-600">
+          <p className="mt-2 text-[14px] leading-6 text-zinc-500">
             {error || "Campaign not found."}
           </p>
           <Link
             href="/my-campaigns"
-            className="mt-8 inline-flex h-14 items-center gap-2 rounded-xl bg-purple-700 px-7 text-[15px] font-bold text-white transition hover:bg-purple-800"
+            className="mt-6 inline-flex h-12 items-center gap-2 rounded-xl bg-purple-700 px-6 text-[14px] font-bold text-white"
           >
-            <FiArrowLeft size={17} />
+            <FiArrowLeft size={16} />
             Back to my campaigns
           </Link>
         </div>
@@ -845,189 +723,161 @@ export default function CampaignDetailsPage() {
 
   const fundraising = campaign.fundraising;
   const publicCampaignUrl = `https://tippified.com/campaign/${campaign.slug}`;
-
   const progress = Math.min(
     100,
     Math.max(0, fundraising.progress_percentage || 0),
   );
-
   const activeArrangement = campaign.payout_arrangements.find(
     (arrangement) => arrangement.is_active,
   );
-
-  const timelineItems: { label: string; value: string; isLast: boolean }[] = [
-    {
-      label: "Created",
-      value: formatDate(campaign.dates.created_at),
-      isLast: false,
-    },
-    {
-      label: "Submitted for review",
-      value: formatDate(campaign.dates.submitted_at),
-      isLast: false,
-    },
-    {
-      label: "Published",
-      value: formatDate(campaign.dates.published_at),
-      isLast: false,
-    },
-    {
-      label: "Start date",
-      value: formatDate(campaign.dates.start_date),
-      isLast: false,
-    },
-    {
-      label: "End date",
-      value: formatDate(campaign.dates.end_date),
-      isLast: false,
-    },
-    {
-      label: "Last reviewed",
-      value: formatDate(campaign.status.reviewed_at),
-      isLast: true,
-    },
-  ];
-
-  console.log("Campaign analytics:", {
-    views: campaign.view_count,
-    uniqueViews: campaign.unique_view_count,
-  });
+  const isLive = campaign.status.value === "active";
+  const isApproved = campaign.status.value === "approved";
 
   return (
     <main
-      className={`${bricolage.className} relative min-h-screen overflow-hidden bg-[#F8F8FC] px-4 py-8 sm:px-6 lg:px-10`}
+      className={`${bricolage.className} min-h-screen bg-white px-4 py-5 pb-22 sm:px-6 lg:px-8`}
     >
-      <div className="pointer-events-none absolute -top-24 right-0 h-72 w-72 rounded-full bg-purple-100/50 blur-3xl" />
-      <div className="pointer-events-none absolute top-96 -left-24 h-72 w-72 rounded-full bg-purple-100/40 blur-3xl" />
-
-      <div className="relative mx-auto max-w-6xl">
+      <div className="mx-auto max-w-6xl">
         <Link
           href="/my-campaigns"
-          className="mb-8 inline-flex items-center gap-2 text-[15px] font-medium text-gray-600 transition hover:text-purple-700"
+          className="mb-5 inline-flex items-center gap-2 text-[14px] font-semibold text-zinc-600"
         >
-          <FiArrowLeft />
+          <FiArrowLeft size={16} />
           Back to my campaigns
         </Link>
 
-        {/* HEADER */}
-        <div className="mb-8 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-          <div className="min-w-0">
-            <span
-              className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${
-                campaign.is_paused
-                  ? "border border-amber-500/20 bg-amber-500/10 text-amber-300"
-                  : campaign.status.value === "active"
-                    ? "border border-emerald-500/20 bg-emerald-500/10 text-emerald-400"
-                    : "border border-white/10 bg-white/5 text-gray-300"
-              }`}
-            >
-              {campaign.is_paused ? "PAUSED" : campaign.status.label}
-            </span>
+        {/* HERO — banner + title + fundraising in one card */}
+        <section className="overflow-hidden rounded-[20px] border border-purple-100 bg-white shadow-[0_8px_30px_rgba(109,40,217,0.06)]">
+          {campaign.banner_url ? (
+            <div className="relative h-48 w-full sm:h-72">
+              <Image
+                src={campaign.banner_url}
+                alt={campaign.name}
+                fill
+                priority
+                sizes="(max-width: 640px) 100vw, 1200px"
+                className="object-cover"
+              />
+              <div className="absolute inset-0 bg-linear-to-t from-purple-950/70 via-purple-950/10 to-transparent" />
+              <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4 sm:p-6">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-[12px] font-bold text-purple-800">
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      campaign.is_paused ? "bg-zinc-400" : "bg-purple-600"
+                    }`}
+                  />
+                  {campaign.is_paused ? "PAUSED" : campaign.status.label}
+                </span>
+                <span className="rounded-full bg-white/95 px-3 py-1.5 text-[12px] font-bold text-zinc-900">
+                  {progress.toFixed(1)}% funded
+                </span>
+              </div>
+            </div>
+          ) : (
+            <div className="flex h-36 flex-col items-center justify-center bg-purple-50/60 px-4 text-center">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white text-purple-700">
+                <FiTarget size={20} />
+              </div>
+              <p className="mt-2 text-[14px] font-semibold text-zinc-900">
+                No banner image
+              </p>
+              <p className="text-[13px] text-zinc-500">
+                Add a banner to make your campaign stand out.
+              </p>
+            </div>
+          )}
 
+          <div className="p-5 sm:p-6">
             <h1
-              className={`${fredoka.className} mt-4 text-[34px] font-bold leading-[1.1] tracking-tight text-gray-900 md:text-[42px]`}
+              className={`${fredoka.className} text-[26px] font-bold leading-[1.15] tracking-tight text-zinc-900 sm:text-[32px]`}
             >
               {campaign.name}
             </h1>
-
-            <p className="mt-3 flex items-center gap-2 text-[15px] leading-7 text-gray-500">
-              <FiMapPin size={17} className="shrink-0 text-purple-700" />
+            <p className="mt-2 flex items-center gap-1.5 text-[14px] text-zinc-500">
+              <FiMapPin size={15} className="shrink-0 text-purple-700" />
               {campaign.location || "Location not specified"}
+              <span className="text-zinc-300">•</span>
+              <span className="font-medium text-zinc-700">
+                tippified-funding-{campaign.id}
+              </span>
             </p>
-          </div>
 
-          <div className="shrink-0 rounded-[20px] border border-gray-200 bg-white px-5 py-4 shadow-sm">
-            <p className="text-[12px] font-bold uppercase tracking-[1.2px] text-gray-400">
-              Campaign ID
-            </p>
-            <p
-              className={`${fredoka.className} mt-1.5 text-lg font-bold leading-6 text-gray-900`}
-            >
-              tippified-funding-{campaign.id}
-            </p>
-          </div>
-        </div>
+            {/* Fundraising — compact */}
+            <div className="mt-5 grid grid-cols-2 gap-3">
+              <div className="rounded-2xl bg-purple-50/70 p-4">
+                <p className="text-[12px] font-semibold text-zinc-500">
+                  Raised
+                </p>
+                <p
+                  className={`${fredoka.className} mt-1 text-[20px] font-bold leading-none text-purple-700 sm:text-[24px]`}
+                >
+                  {formatAmount(fundraising.total_raised, fundraising.currency)}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-purple-100 p-4">
+                <p className="text-[12px] font-semibold text-zinc-500">
+                  Target
+                </p>
+                <p
+                  className={`${fredoka.className} mt-1 text-[20px] font-bold leading-none text-zinc-900 sm:text-[24px]`}
+                >
+                  {formatAmount(
+                    fundraising.target_amount,
+                    fundraising.currency,
+                  )}
+                </p>
+              </div>
+            </div>
+            <div className="mt-4">
+              <div className="mb-2 flex items-center justify-between text-[13px]">
+                <span className="font-medium text-zinc-600">
+                  {formatLabel(fundraising.disbursement_mode)}
+                </span>
+                <span className="font-bold text-purple-700">
+                  {progress.toFixed(1)}%
+                </span>
+              </div>
+              <div className="h-2 overflow-hidden rounded-full bg-purple-100">
+                <div
+                  className="h-full rounded-full bg-purple-700"
+                  style={{ width: `${progress}%` }}
+                />
+              </div>
+            </div>
 
-        {/* APPROVED */}
-        {/* CAMPAIGN APPROVAL / LIVE STATUS */}
-        {["approved", "active"].includes(campaign.status.value) &&
-          campaign.slug && (
-            <section
-              className={`mb-8 rounded-3xl border p-6 md:p-7 ${
-                campaign.status.value === "active"
-                  ? "border-green-200 bg-green-50"
-                  : "border-purple-200 bg-purple-50"
-              }`}
-            >
-              <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
-                <div className="flex items-start gap-4">
-                  <div
-                    className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white shadow-sm ${
-                      campaign.status.value === "active"
-                        ? "text-green-700"
-                        : "text-purple-700"
-                    }`}
-                  >
-                    <FiCheckCircle size={22} />
+            {/* Live / Approved — same logic, one clean block */}
+            {(isLive || isApproved) && campaign.slug && (
+              <div className="mt-5 rounded-2xl border border-purple-100 bg-purple-50/40 p-4">
+                <div className="flex items-start gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-purple-700 shadow-sm">
+                    <FiCheckCircle size={18} />
                   </div>
-
-                  <div>
-                    <h2
-                      className={`${fredoka.className} text-[20px] font-bold leading-7 ${
-                        campaign.status.value === "active"
-                          ? "text-green-900"
-                          : "text-purple-900"
-                      }`}
+                  <div className="min-w-0">
+                    <p
+                      className={`${fredoka.className} text-[16px] font-bold text-zinc-900`}
                     >
-                      {campaign.status.value === "active"
+                      {isLive
                         ? "Your campaign is live!"
                         : "Your campaign is approved!"}
-                    </h2>
-
-                    <p
-                      className={`mt-1 text-[15px] leading-6 ${
-                        campaign.status.value === "active"
-                          ? "text-green-700"
-                          : "text-purple-700"
-                      }`}
-                    >
-                      {campaign.status.value === "active"
-                        ? "Your campaign is now live. Share your campaign link with supporters and start receiving contributions."
-                        : "Your campaign has passed review. Activate your crowdfunding subscription to make it live and start receiving contributions."}
+                    </p>
+                    <p className="mt-0.5 text-[13px] leading-5 text-zinc-600">
+                      {isLive
+                        ? "Share your link with supporters and start receiving contributions."
+                        : "Activate your subscription to make it live and start receiving contributions."}
                     </p>
                   </div>
                 </div>
-
-                <span
-                  className={`inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-bold ${
-                    campaign.status.value === "active"
-                      ? "bg-green-100 text-green-800"
-                      : "bg-purple-100 text-purple-800"
-                  }`}
-                >
-                  <span className="h-1.5 w-1.5 rounded-full bg-current" />
-                  {campaign.status.value === "active" ? "Live" : "Approved"}
-                </span>
-              </div>
-
-              {/* PUBLIC CAMPAIGN LINK — ACTIVE CAMPAIGNS ONLY */}
-              {campaign.status.value === "active" && (
-                <div className="mt-6">
-                  <p className="mb-2 text-[12px] font-bold uppercase tracking-[1.2px] text-green-800">
-                    Your public campaign link
-                  </p>
-
-                  <div className="flex flex-col gap-3 sm:flex-row">
+                {isLive && (
+                  <div className="mt-4 flex flex-col gap-2 sm:flex-row">
                     <a
                       href={publicCampaignUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex min-w-0 flex-1 items-center justify-between gap-3 rounded-xl border border-green-200 bg-white px-4 py-3.5 text-sm font-medium text-purple-700 transition hover:border-green-400 hover:underline"
+                      className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-xl border border-purple-200 bg-white px-3.5 py-3 text-[13px] font-semibold text-purple-700"
                     >
                       <span className="truncate">{publicCampaignUrl}</span>
-                      <FiExternalLink size={16} className="shrink-0" />
+                      <FiExternalLink size={15} className="shrink-0" />
                     </a>
-
                     <button
                       type="button"
                       onClick={async () => {
@@ -1041,307 +891,224 @@ export default function CampaignDetailsPage() {
                           setUrlCopied(false);
                         }
                       }}
-                      className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-green-300 px-6 text-sm font-bold text-white transition hover:bg-green-300"
+                      className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-purple-700 px-5 text-[13px] font-bold text-white"
                     >
-                      <FiCopy size={16} />
-                      {urlCopied ? "Copied!" : "Copy URL"}
+                      <FiCopy size={15} />
+                      {urlCopied ? "Copied!" : "Copy link"}
                     </button>
                   </div>
-
+                )}
+                {isLive && (
                   <a
                     href={publicCampaignUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-green-300 px-6 text-sm font-bold text-white transition hover:bg-green-300 sm:w-auto"
+                    className="mt-2 inline-flex h-11 items-center gap-2 text-[13px] font-bold text-purple-700"
                   >
-                    View live campaign
-                    <FiExternalLink size={16} />
+                    View live campaign <FiExternalLink size={15} />
                   </a>
-                </div>
-              )}
-
-              {/* ACTIVATION BUTTON — APPROVED CAMPAIGNS ONLY */}
-              {campaign.status.value === "approved" && !subscriptionActive && (
-                <Link
-                  href={`/crowdfunding/checkout/${campaign.id}`}
-                  className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-purple-700 px-6 text-sm font-bold text-white transition hover:bg-purple-800 sm:w-auto"
-                >
-                  Activate this campaign
-                  <FiExternalLink size={16} />
-                </Link>
-              )}
-            </section>
-          )}
-
-        {/* Campaign Placement Requests */}
-        {/* Campaign Placement Requests */}
-        {campaign.status.value === "active" && (
-          <SectionCard
-            title="Campaign visibility"
-            subtitle="Request additional exposure for your campaign."
-            icon={FiTarget}
-          >
-            <div className="space-y-4">
-              <div className="grid grid-cols-3 gap-2 sm:gap-3">
-                <button
-                  type="button"
-                  onClick={() => handlePlacementRequest("featured")}
-                  disabled={placementRequestLoading.featured}
-                  className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-purple-200 bg-purple-50 px-2 text-xs font-bold text-purple-800 transition hover:border-purple-400 hover:bg-purple-100 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
-                >
-                  {placementRequestLoading.featured ? (
-                    <FiClock className="animate-spin" size={15} />
-                  ) : (
-                    <FiCheckCircle size={15} />
-                  )}
-                  Featured
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handlePlacementRequest("urgent")}
-                  disabled={placementRequestLoading.urgent}
-                  className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-orange-200 bg-orange-50 px-2 text-xs font-bold text-orange-800 transition hover:border-orange-400 hover:bg-orange-100 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
-                >
-                  {placementRequestLoading.urgent ? (
-                    <FiClock className="animate-spin" size={15} />
-                  ) : (
-                    <FiAlertCircle size={15} />
-                  )}
-                  Urgent
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handlePlacementRequest("critical")}
-                  disabled={placementRequestLoading.critical}
-                  className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-2 text-xs font-bold text-red-800 transition hover:border-red-400 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
-                >
-                  {placementRequestLoading.critical ? (
-                    <FiClock className="animate-spin" size={15} />
-                  ) : (
-                    <FiAlertCircle size={15} />
-                  )}
-                  Critical
-                </button>
+                )}
+                {isApproved && !subscriptionActive && (
+                  <Link
+                    href={`/crowdfunding/checkout/${campaign.id}`}
+                    className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-purple-700 px-5 text-[14px] font-bold text-white sm:w-auto"
+                  >
+                    Activate this campaign <FiExternalLink size={15} />
+                  </Link>
+                )}
               </div>
+            )}
 
-              <p className="text-xs leading-5 text-gray-500">
-                Featured increases campaign visibility. Urgent highlights
-                approaching deadlines, while Critical highlights immediate
-                fundraising needs. Requests are assessed against eligibility
-                requirements and available placement spaces. Approval is not
-                guaranteed, and only one placement can be active per campaign.
-              </p>
-
-              {placementRequestError && (
-                <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm leading-5 text-red-700">
+            {campaign.status.value === "rejected" &&
+              campaign.status.rejection_reason && (
+                <Notice tone="neutral">
                   <FiAlertCircle className="mt-0.5 shrink-0" size={16} />
-                  <p>{placementRequestError}</p>
-                </div>
+                  <span>
+                    <strong className="font-bold">Review feedback: </strong>
+                    {campaign.status.rejection_reason}
+                  </span>
+                </Notice>
               )}
 
-              {placementRequestSuccess && (
-                <div className="flex items-start gap-2 rounded-lg border border-green-200 bg-green-50 px-3 py-2.5 text-sm leading-5 text-green-700">
-                  <FiCheckCircle className="mt-0.5 shrink-0" size={16} />
-                  <p>{placementRequestSuccess}</p>
-                </div>
-              )}
-            </div>
-          </SectionCard>
-        )}
-
-        {/* CAMPAIGN ANNOUNCEMENT */}
-        <section className="rounded-2xl border border-purple-100 bg-white p-5 shadow-sm sm:p-6">
-          <div className="flex items-start gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-purple-100 text-purple-700">
-              <FiMessageCircle size={20} />
-            </div>
-
-            <div className="min-w-0 flex-1">
-              <h2 className="text-base font-bold text-[#190D2E]">
-                Campaign announcement
-              </h2>
-
-              <p className="mt-1 text-sm leading-6 text-gray-500">
-                Share important updates with your supporters. Your announcement
-                will appear on your public campaign page and update live.
-              </p>
-            </div>
+            {campaign.is_expired && !campaign.is_deleted && (
+              <div className="mt-4 rounded-2xl border border-purple-100 p-4">
+                <p
+                  className={`${fredoka.className} text-[15px] font-bold text-zinc-900`}
+                >
+                  Campaign expired
+                </p>
+                <p className="mt-1 text-[13px] leading-5 text-zinc-500">
+                  Your fundraising period has ended. Renew for another three
+                  months.
+                </p>
+                {renewalError && (
+                  <p className="mt-2 text-[13px] text-zinc-700">
+                    {renewalError}
+                  </p>
+                )}
+                {renewalSuccess && (
+                  <p className="mt-2 text-[13px] font-medium text-purple-700">
+                    {renewalSuccess}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  onClick={handleCampaignRenewal}
+                  disabled={renewalLoading}
+                  className="mt-3 inline-flex h-11 items-center rounded-xl bg-purple-700 px-5 text-[13px] font-bold text-white disabled:opacity-50"
+                >
+                  {renewalLoading ? "Renewing..." : "Renew campaign"}
+                </button>
+              </div>
+            )}
           </div>
-
-          <form onSubmit={handleSaveAnnouncement} className="mt-5">
-            <label
-              htmlFor="campaign-announcement"
-              className="mb-2 block text-sm font-semibold text-[#190D2E]"
-            >
-              Your message
-            </label>
-
-            <textarea
-              id="campaign-announcement"
-              value={announcementMessage}
-              onChange={(event) => {
-                setAnnouncementMessage(event.target.value);
-                setAnnouncementError("");
-                setAnnouncementSuccess("");
-              }}
-              placeholder="Write an update for your supporters..."
-              maxLength={500}
-              rows={4}
-              disabled={announcementLoading || announcementSaving}
-              className="w-full resize-y rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-base leading-6 text-[#190D2E] outline-none transition placeholder:text-gray-400 focus:border-purple-400 focus:bg-white focus:ring-4 focus:ring-purple-100 disabled:cursor-not-allowed disabled:opacity-60"
-            />
-
-            <div className="mt-2 flex items-center justify-between gap-3">
-              <p className="text-xs text-gray-400">Maximum 500 characters</p>
-
-              <p
-                className={`text-xs font-medium ${
-                  announcementMessage.length >= 500
-                    ? "text-red-500"
-                    : "text-gray-400"
-                }`}
-              >
-                {announcementMessage.length}/500
-              </p>
-            </div>
-
-            {announcementError && (
-              <div
-                role="alert"
-                className="mt-3 rounded-xl border border-red-100 bg-red-50 px-3 py-2.5 text-sm text-red-600"
-              >
-                {announcementError}
-              </div>
-            )}
-
-            {announcementSuccess && (
-              <div
-                role="status"
-                className="mt-3 flex items-center gap-2 rounded-xl border border-green-100 bg-green-50 px-3 py-2.5 text-sm text-green-700"
-              >
-                <FiCheckCircle size={16} />
-                {announcementSuccess}
-              </div>
-            )}
-
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs text-gray-500">
-                {announcement
-                  ? "You have a published announcement."
-                  : "You haven't published an announcement yet."}
-              </p>
-
-              <button
-                type="submit"
-                disabled={
-                  announcementLoading ||
-                  announcementSaving ||
-                  !announcementMessage.trim()
-                }
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-purple-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-purple-800 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <FiSend size={15} />
-
-                {announcementSaving
-                  ? "Publishing..."
-                  : announcement
-                    ? "Update announcement"
-                    : "Publish announcement"}
-              </button>
-            </div>
-          </form>
         </section>
 
-        {/* BANNER */}
-        {campaign.banner_url ? (
-          <div className="relative mb-8 h-70 w-full overflow-hidden rounded-[28px] bg-gray-100 sm:h-105">
-            <Image
-              src={campaign.banner_url}
-              alt={campaign.name}
-              fill
-              priority
-              sizes="(max-width: 640px) 100vw, 1200px"
-              className="object-cover"
-            />
-            <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-3 bg-linear-to-t from-black/50 to-transparent p-6 pt-16">
-              <div>
-                <p className="text-[12px] font-bold uppercase tracking-[1.5px] text-white/80">
-                  Campaign banner
-                </p>
-                <p
-                  className={`${fredoka.className} mt-1 text-[20px] font-bold leading-7 text-white`}
-                >
-                  {campaign.name}
-                </p>
-              </div>
-              <span className="rounded-full bg-white px-4 py-2 text-[13px] font-bold text-gray-900">
-                {progress.toFixed(1)}% funded
-              </span>
-            </div>
-          </div>
-        ) : (
-          <div className="mb-8 flex h-55 w-full flex-col items-center justify-center rounded-[28px] border border-dashed border-gray-200 bg-white text-center">
-            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-purple-50 text-purple-700">
-              <FiTarget size={26} />
-            </div>
-            <p className="mt-4 text-[15px] font-semibold text-gray-900">
-              No banner image
-            </p>
-            <p className="mt-1 text-sm text-gray-500">
-              Add a banner to make your campaign stand out.
-            </p>
-          </div>
-        )}
-
-        <CampaignActivity
-          campaignId={campaign.id}
-          campaignSlug={campaign.slug}
-          viewCount={campaign.view_count}
-          uniqueViewCount={campaign.unique_view_count}
-        />
-
-        <CampaignComments
-          campaignId={campaign.id}
-          campaignSlug={campaign.slug}
-        />
-
-        {/* REJECTED */}
-        {campaign.status.value === "rejected" &&
-          campaign.status.rejection_reason && (
-            <section className="mb-8 rounded-3x1 border border-red-200 bg-red-50 p-6 md:p-7">
-              <div className="flex items-start gap-4">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white text-red-600 shadow-sm">
-                  <FiAlertCircle size={22} />
+        <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <div className="space-y-4 lg:col-span-2">
+            {/* Visibility */}
+            {isLive && (
+              <SectionCard
+                title="Campaign visibility"
+                subtitle="Request additional exposure."
+                icon={FiTarget}
+              >
+                <div className="grid grid-cols-3 gap-2">
+                  {(
+                    [
+                      { key: "featured", label: "Featured" },
+                      { key: "urgent", label: "Urgent" },
+                      { key: "critical", label: "Critical" },
+                    ] as { key: PlacementType; label: string }[]
+                  ).map((item) => (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => handlePlacementRequest(item.key)}
+                      disabled={placementRequestLoading[item.key]}
+                      className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-purple-200 bg-white px-2 text-[13px] font-bold text-purple-800 transition hover:bg-purple-50 disabled:opacity-50"
+                    >
+                      {placementRequestLoading[item.key] ? (
+                        <FiClock className="animate-spin" size={14} />
+                      ) : (
+                        <FiCheckCircle size={14} />
+                      )}
+                      {item.label}
+                    </button>
+                  ))}
                 </div>
-                <div>
-                  <h2
-                    className={`${fredoka.className} text-[20px] font-bold leading-7 text-red-800`}
-                  >
-                    Campaign review feedback
-                  </h2>
-                  <p className="mt-2 text-[15px] leading-7 text-red-700">
-                    {campaign.status.rejection_reason}
+                <p className="mt-3 text-[12px] leading-5 text-zinc-500">
+                  Featured increases visibility. Urgent highlights approaching
+                  deadlines, Critical highlights immediate needs. Only one
+                  placement can be active per campaign.
+                </p>
+                {placementRequestError && (
+                  <div className="mt-3">
+                    <Notice tone="neutral">
+                      <FiAlertCircle className="mt-0.5 shrink-0" size={16} />
+                      <p>{placementRequestError}</p>
+                    </Notice>
+                  </div>
+                )}
+                {placementRequestSuccess && (
+                  <div className="mt-3">
+                    <Notice>
+                      <FiCheckCircle className="mt-0.5 shrink-0" size={16} />
+                      <p>{placementRequestSuccess}</p>
+                    </Notice>
+                  </div>
+                )}
+              </SectionCard>
+            )}
+
+            {/* Announcement */}
+            <SectionCard
+              title="Campaign announcement"
+              subtitle="Share updates with supporters. Appears on your public page."
+              icon={FiMessageCircle}
+            >
+              <form onSubmit={handleSaveAnnouncement}>
+                <textarea
+                  id="campaign-announcement"
+                  value={announcementMessage}
+                  onChange={(event) => {
+                    setAnnouncementMessage(event.target.value);
+                    setAnnouncementError("");
+                    setAnnouncementSuccess("");
+                  }}
+                  placeholder="Write an update for your supporters..."
+                  maxLength={500}
+                  rows={3}
+                  disabled={announcementLoading || announcementSaving}
+                  className="w-full resize-y rounded-xl border border-purple-100 bg-white px-4 py-3 text-base leading-6 text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-purple-400 focus:ring-4 focus:ring-purple-100 disabled:opacity-60"
+                />
+                <div className="mt-2 flex items-center justify-between">
+                  <p className="text-[12px] text-zinc-400">
+                    {announcement
+                      ? "Published announcement"
+                      : "No announcement yet"}
+                  </p>
+                  <p className="text-[12px] font-medium text-zinc-400">
+                    {announcementMessage.length}/500
                   </p>
                 </div>
-              </div>
-            </section>
-          )}
+                {announcementError && (
+                  <div className="mt-3">
+                    <Notice tone="neutral">
+                      <FiAlertCircle className="mt-0.5 shrink-0" size={16} />
+                      <p>{announcementError}</p>
+                    </Notice>
+                  </div>
+                )}
+                {announcementSuccess && (
+                  <div className="mt-3">
+                    <Notice>
+                      <FiCheckCircle className="mt-0.5 shrink-0" size={16} />
+                      <p>{announcementSuccess}</p>
+                    </Notice>
+                  </div>
+                )}
+                <button
+                  type="submit"
+                  disabled={
+                    announcementLoading ||
+                    announcementSaving ||
+                    !announcementMessage.trim()
+                  }
+                  className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-purple-700 px-5 text-[14px] font-bold text-white disabled:opacity-50 sm:w-auto"
+                >
+                  <FiSend size={15} />
+                  {announcementSaving
+                    ? "Publishing..."
+                    : announcement
+                      ? "Update announcement"
+                      : "Publish announcement"}
+                </button>
+              </form>
+            </SectionCard>
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          <div className="space-y-6 lg:col-span-2">
-            {/* ABOUT */}
+            <CampaignActivity
+              campaignId={campaign.id}
+              campaignSlug={campaign.slug}
+              viewCount={campaign.view_count}
+              uniqueViewCount={campaign.unique_view_count}
+            />
+            <CampaignComments
+              campaignId={campaign.id}
+              campaignSlug={campaign.slug}
+            />
+
+            {/* About */}
             <SectionCard
               title="About this campaign"
               subtitle="The story behind your cause"
               icon={FiFileText}
             >
-              <p className="whitespace-pre-wrap text-[15px] leading-8 text-gray-600 md:text-base">
+              <p className="whitespace-pre-wrap text-[14px] leading-7 text-zinc-600">
                 {campaign.about || "No campaign description provided."}
               </p>
               {campaign.category && (
-                <div className="mt-7 border-t border-gray-100 pt-2">
+                <div className="mt-4 divide-y divide-purple-50 border-t border-purple-50">
                   <InformationRow
                     label="Category"
                     value={campaign.category.name}
@@ -1356,102 +1123,36 @@ export default function CampaignDetailsPage() {
               )}
             </SectionCard>
 
-            {/* FUNDRAISING */}
-            <SectionCard
-              title="Fundraising information"
-              subtitle="Track how close you are to your goal"
-              icon={FiDollarSign}
-            >
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="rounded-2xl bg-purple-50 p-5">
-                  <p className="text-[13px] font-semibold text-gray-500">
-                    Amount raised
-                  </p>
-                  <p
-                    className={`${fredoka.className} mt-2 text-[28px] font-bold leading-none text-purple-700`}
-                  >
-                    {formatAmount(
-                      fundraising.total_raised,
-                      fundraising.currency,
-                    )}
-                  </p>
-                  <p className="mt-2 text-xs text-gray-500">
-                    From supporters so far
-                  </p>
-                </div>
-                <div className="rounded-2xl bg-gray-50 p-5">
-                  <p className="text-[13px] font-semibold text-gray-500">
-                    Target amount
-                  </p>
-                  <p
-                    className={`${fredoka.className} mt-2 text-[28px] font-bold leading-none text-gray-900`}
-                  >
-                    {formatAmount(
-                      fundraising.target_amount,
-                      fundraising.currency,
-                    )}
-                  </p>
-                  <p className="mt-2 text-xs text-gray-500">
-                    Your fundraising goal
-                  </p>
-                </div>
-              </div>
-
-              <div className="mt-7">
-                <div className="mb-3 flex items-center justify-between gap-3">
-                  <span className="text-sm font-medium text-gray-600">
-                    Fundraising progress
-                  </span>
-                  <span className="rounded-full bg-purple-50 px-3.5 py-1.5 text-sm font-bold text-purple-700">
-                    {progress.toFixed(1)}%
-                  </span>
-                </div>
-                <div className="h-3 overflow-hidden rounded-full bg-gray-100">
-                  <div
-                    className="h-full rounded-full bg-purple-700 transition-all"
-                    style={{ width: `${progress}%` }}
-                  />
-                </div>
-              </div>
-
-              <div className="mt-7 border-t border-gray-100 pt-2">
-                <InformationRow
-                  label="Disbursement arrangement"
-                  value={formatLabel(fundraising.disbursement_mode)}
-                />
-              </div>
-            </SectionCard>
-
-            {/* GALLERY */}
+            {/* Gallery */}
             {campaign.gallery.length > 0 && (
               <SectionCard
                 title="Campaign gallery"
-                subtitle={`${campaign.gallery.length} photo${campaign.gallery.length === 1 ? "" : "s"} telling your story`}
+                subtitle={`${campaign.gallery.length} photo${campaign.gallery.length === 1 ? "" : "s"}`}
                 icon={FiTarget}
               >
-                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                <div className="grid grid-cols-2 gap-3">
                   {campaign.gallery.map((image) => (
                     <div
                       key={image.id}
-                      className="group overflow-hidden rounded-2xl border border-gray-100"
+                      className="overflow-hidden rounded-2xl border border-purple-100"
                     >
                       {image.image_url ? (
-                        <div className="relative h-56 w-full overflow-hidden bg-gray-100">
+                        <div className="relative h-40 w-full sm:h-48">
                           <Image
                             src={image.image_url}
                             alt={image.caption || campaign.name}
                             fill
-                            sizes="(max-width: 640px) 100vw, 50vw"
-                            className="object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+                            sizes="(max-width: 640px) 50vw, 33vw"
+                            className="object-cover"
                           />
                         </div>
                       ) : (
-                        <div className="flex h-56 items-center justify-center bg-gray-100 text-[15px] text-gray-500">
+                        <div className="flex h-40 items-center justify-center bg-purple-50 text-[13px] text-zinc-500">
                           Image unavailable
                         </div>
                       )}
                       {image.caption && (
-                        <p className="bg-white px-4 py-3.5 text-sm leading-6 text-gray-600">
+                        <p className="px-3 py-2.5 text-[13px] leading-5 text-zinc-600">
                           {image.caption}
                         </p>
                       )}
@@ -1461,61 +1162,49 @@ export default function CampaignDetailsPage() {
               </SectionCard>
             )}
 
-            {/* DOCUMENTS */}
+            {/* Documents */}
             <SectionCard
               title="Supporting documents"
-              subtitle="Proof and paperwork for your campaign"
+              subtitle="Proof and paperwork"
               icon={FiFileText}
             >
               {campaign.documents.length === 0 ? (
-                <div className="rounded-2xl bg-gray-50 px-6 py-10 text-center">
-                  <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-gray-400 shadow-sm">
-                    <FiFileText size={22} />
-                  </div>
-                  <p className="mt-4 text-[15px] font-semibold text-gray-900">
+                <div className="rounded-2xl bg-purple-50/60 px-4 py-8 text-center">
+                  <p className="text-[14px] font-semibold text-zinc-900">
                     No supporting documents yet
                   </p>
-                  <p className="mt-1 text-sm text-gray-500">
-                    No supporting documents have been uploaded.
+                  <p className="mt-1 text-[13px] text-zinc-500">
+                    No documents have been uploaded.
                   </p>
                 </div>
               ) : (
-                <div className="space-y-4">
+                <div className="space-y-3">
                   {campaign.documents.map((document) => (
                     <div
                       key={document.id}
-                      className="flex flex-col justify-between gap-4 rounded-2xl border border-gray-100 p-5 transition hover:border-purple-200 sm:flex-row sm:items-center"
+                      className="rounded-2xl border border-purple-100 p-4"
                     >
-                      <div className="flex items-start gap-4">
-                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-purple-50 text-purple-700">
-                          <FiFileText size={20} />
+                      <div className="flex items-start gap-3">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-purple-50 text-purple-700">
+                          <FiFileText size={17} />
                         </div>
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                           <h3
-                            className={`${fredoka.className} text-[16px] font-bold leading-6 text-gray-900`}
+                            className={`${fredoka.className} text-[15px] font-bold leading-5 text-zinc-900`}
                           >
                             {document.title}
                           </h3>
-                          <p className="mt-1 text-sm text-gray-500">
-                            {formatLabel(document.document_type)}
-                          </p>
-                          {document.description && (
-                            <p className="mt-2 text-sm leading-6 text-gray-600">
-                              {document.description}
-                            </p>
-                          )}
-                          <span
-                            className={`mt-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-bold ${
-                              document.is_verified
-                                ? "bg-green-100 text-green-800"
-                                : "bg-amber-100 text-amber-800"
-                            }`}
-                          >
-                            <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                          <p className="mt-0.5 text-[13px] text-zinc-500">
+                            {formatLabel(document.document_type)} •{" "}
                             {document.is_verified
                               ? "Verified"
                               : "Not yet verified"}
-                          </span>
+                          </p>
+                          {document.description && (
+                            <p className="mt-1.5 text-[13px] leading-5 text-zinc-600">
+                              {document.description}
+                            </p>
+                          )}
                         </div>
                       </div>
                       {document.document_url && (
@@ -1523,10 +1212,9 @@ export default function CampaignDetailsPage() {
                           href={document.document_url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-purple-700 px-5 text-sm font-bold text-purple-700 transition hover:bg-purple-700 hover:text-white"
+                          className="mt-3 inline-flex h-10 items-center gap-2 rounded-xl border border-purple-700 px-4 text-[13px] font-bold text-purple-700"
                         >
-                          View document
-                          <FiExternalLink size={15} />
+                          View document <FiExternalLink size={14} />
                         </a>
                       )}
                     </div>
@@ -1535,78 +1223,63 @@ export default function CampaignDetailsPage() {
               )}
             </SectionCard>
 
-            {/* PAYOUTS */}
+            {/* Payouts */}
             <SectionCard
-              title="Payout arrangements and beneficiaries"
+              title="Payouts & beneficiaries"
               subtitle="Where raised funds will go"
               icon={FiUsers}
             >
               {!campaign.payout_arrangements.length ? (
-                <div className="rounded-2xl bg-gray-50 px-6 py-10 text-center">
-                  <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-gray-400 shadow-sm">
-                    <FiUsers size={22} />
-                  </div>
-                  <p className="mt-4 text-[15px] font-semibold text-gray-900">
+                <div className="rounded-2xl bg-purple-50/60 px-4 py-8 text-center">
+                  <p className="text-[14px] font-semibold text-zinc-900">
                     No payout arrangements yet
                   </p>
-                  <p className="mt-1 text-sm text-gray-500">
+                  <p className="mt-1 text-[13px] text-zinc-500">
                     No payout arrangements have been added.
                   </p>
                 </div>
               ) : (
-                <div className="space-y-5">
+                <div className="space-y-3">
                   {campaign.payout_arrangements.map((arrangement) => (
                     <div
                       key={arrangement.id}
-                      className="rounded-2xl border border-gray-200 p-5 md:p-6"
+                      className="rounded-2xl border border-purple-100 p-4"
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <h3
-                          className={`${fredoka.className} text-[17px] font-bold leading-6 text-gray-900`}
+                          className={`${fredoka.className} text-[15px] font-bold text-zinc-900`}
                         >
-                          Payout arrangement — Version {arrangement.version}
+                          Version {arrangement.version}
                         </h3>
-                        <div className="flex flex-wrap gap-2">
-                          <span className="rounded-full bg-gray-100 px-3.5 py-1.5 text-[13px] font-bold text-gray-700">
-                            {formatLabel(arrangement.status)}
-                          </span>
-                          {arrangement.is_active && (
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-green-100 px-3.5 py-1.5 text-[13px] font-bold text-green-800">
-                              <span className="h-1.5 w-1.5 rounded-full bg-current" />
-                              Active arrangement
-                            </span>
-                          )}
-                        </div>
+                        <span className="rounded-full bg-purple-50 px-3 py-1 text-[12px] font-bold text-purple-800">
+                          {formatLabel(arrangement.status)}
+                          {arrangement.is_active ? " • Active" : ""}
+                        </span>
                       </div>
-
                       {arrangement.rejection_reason && (
-                        <p className="mt-4 rounded-xl bg-red-50 px-4 py-3.5 text-sm leading-6 text-red-700">
+                        <p className="mt-3 rounded-xl bg-purple-50 px-3 py-2.5 text-[13px] leading-5 text-zinc-700">
                           {arrangement.rejection_reason}
                         </p>
                       )}
-
-                      <div className="mt-5 space-y-4">
+                      <div className="mt-3 space-y-3">
                         {arrangement.allocations.map((allocation) => {
                           const beneficiary = allocation.beneficiary;
                           return (
                             <div
                               key={allocation.id}
-                              className="rounded-2xl bg-gray-50 p-5"
+                              className="rounded-2xl bg-purple-50/50 p-4"
                             >
-                              <div className="flex flex-wrap items-center justify-between gap-3">
+                              <div className="flex items-center justify-between gap-3">
                                 <h4
-                                  className={`${fredoka.className} text-[16px] font-bold leading-6 text-gray-900`}
+                                  className={`${fredoka.className} text-[14px] font-bold text-zinc-900`}
                                 >
                                   {beneficiary.beneficiary_name}
                                 </h4>
-                                <span
-                                  className={`${fredoka.className} rounded-full bg-purple-700 px-4 py-1.5 text-sm font-bold text-white`}
-                                >
+                                <span className="rounded-full bg-purple-700 px-3 py-1 text-[12px] font-bold text-white">
                                   {allocation.allocation_percentage}%
                                 </span>
                               </div>
-
-                              <div className="mt-4 grid grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-2">
+                              <div className="mt-1 divide-y divide-purple-100/70">
                                 <InformationRow
                                   label="Account label"
                                   value={beneficiary.account_label}
@@ -1648,171 +1321,120 @@ export default function CampaignDetailsPage() {
             </SectionCard>
           </div>
 
-          {/* SIDEBAR */}
-          <aside className="space-y-6">
-            <section className="rounded-3x1 border border-gray-200 bg-white p-6 md:p-7">
-              <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-purple-50 text-purple-700">
-                  <FiClock size={20} />
-                </div>
-                <h2
-                  className={`${fredoka.className} text-[18px] font-bold leading-7 text-gray-900`}
-                >
-                  Campaign timeline
-                </h2>
-              </div>
-
-              <div className="mt-7">
-                {timelineItems.map((item) => (
-                  <div
-                    key={item.label}
-                    className="relative flex gap-4 pb-6 last:pb-0"
-                  >
-                    {!item.isLast && (
-                      <span className="absolute left-1.75 top-5 h-full w-px bg-gray-200" />
-                    )}
-                    <span className="relative z-10 mt-1.5 h-3.75 w-3.75 shrink-0 rounded-full border-2 border-purple-700 bg-white" />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[12px] font-bold uppercase tracking-[1.2px] text-gray-400">
-                        {item.label}
-                      </p>
-                      <p className="mt-1 text-[15px] font-semibold leading-6 text-gray-900">
-                        {item.value}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            <section className="rounded-3x1 border border-gray-200 bg-white p-6 md:p-7">
-              <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-purple-50 text-purple-700">
-                  <FiPhone size={20} />
-                </div>
-                <h2
-                  className={`${fredoka.className} text-[18px] font-bold leading-7 text-gray-900`}
-                >
-                  Contact information
-                </h2>
-              </div>
-              <div className="mt-5">
+          {/* SIDEBAR — compact, same content */}
+          <aside className="space-y-4">
+            <SectionCard title="Key dates" icon={FiCalendar}>
+              <div className="divide-y divide-purple-50">
                 <InformationRow
-                  label="Phone number"
-                  value={campaign.contact.phone}
+                  label="Starts"
+                  value={formatDate(campaign.dates.start_date)}
                 />
                 <InformationRow
-                  label="Contact address"
+                  label="Ends"
+                  value={formatDate(campaign.dates.end_date)}
+                />
+                <InformationRow
+                  label="Created"
+                  value={formatDate(campaign.dates.created_at)}
+                />
+                <InformationRow
+                  label="Submitted"
+                  value={formatDate(campaign.dates.submitted_at)}
+                />
+                <InformationRow
+                  label="Published"
+                  value={formatDate(campaign.dates.published_at)}
+                />
+                <InformationRow
+                  label="Last reviewed"
+                  value={formatDate(campaign.status.reviewed_at)}
+                />
+              </div>
+            </SectionCard>
+
+            <SectionCard title="Contact" icon={FiPhone}>
+              <div className="divide-y divide-purple-50">
+                <InformationRow label="Phone" value={campaign.contact.phone} />
+                <InformationRow
+                  label="Address"
                   value={campaign.contact.address}
                 />
               </div>
-            </section>
+            </SectionCard>
 
-            <section className="rounded-3x1 border border-gray-200 bg-white p-6 md:p-7">
-              <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-purple-50 text-purple-700">
-                  <FiShield size={20} />
-                </div>
-                <h2
-                  className={`${fredoka.className} text-[18px] font-bold leading-7 text-gray-900`}
-                >
-                  Campaign settings
-                </h2>
-              </div>
-              <div className="mt-5">
+            <SectionCard title="Campaign settings" icon={FiShield}>
+              <div className="divide-y divide-purple-50">
                 <InformationRow
                   label="Public sharing"
                   value={campaign.allow_public_sharing ? "Enabled" : "Disabled"}
                 />
                 <InformationRow
-                  label="Featured campaign"
+                  label="Featured"
                   value={campaign.is_featured ? "Yes" : "No"}
                 />
                 <InformationRow
-                  label="Campaign category"
+                  label="Category"
                   value={campaign.category?.name || "Not specified"}
                 />
                 <InformationRow label="Status" value={campaign.status.label} />
               </div>
-            </section>
+            </SectionCard>
 
-            {campaign.is_expired && !campaign.is_deleted && (
-              <div className="mb-5 rounded-xl border border-purple-500/20 bg-purple-500/5 p-4">
-                <div className="mb-3">
-                  <h3 className="font-semibold text-white">Campaign expired</h3>
-                  <p className="mt-1 text-sm text-gray-400">
-                    Your fundraising period has ended before reaching its
-                    target. You can renew this campaign for another three
-                    months.
-                  </p>
-                </div>
-
-                {renewalError && (
-                  <p className="mb-3 text-sm text-red-400">{renewalError}</p>
-                )}
-
-                {renewalSuccess && (
-                  <p className="mb-3 text-sm text-green-400">
-                    {renewalSuccess}
-                  </p>
-                )}
-
-                <button
-                  type="button"
-                  onClick={handleCampaignRenewal}
-                  disabled={renewalLoading}
-                  className="rounded-xl bg-purple-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {renewalLoading ? "Renewing..." : "Renew campaign"}
-                </button>
-              </div>
+            {activeArrangement && (
+              <SectionCard
+                title="Active payout"
+                subtitle={`Version ${activeArrangement.version} • ${activeArrangement.allocations.length} beneficiary${activeArrangement.allocations.length === 1 ? "" : "ies"}`}
+                icon={FiCheckCircle}
+              >
+                <p className="text-[13px] leading-5 text-zinc-600">
+                  This campaign currently has an active payout arrangement.
+                </p>
+              </SectionCard>
             )}
 
-            {/* Red Zone */}
-            <div className="mt-6 rounded-2xl border border-red-500/20 bg-red-500/0.3 p-5">
-              <div className="flex items-center gap-2">
-                <FiTrash2 className="text-red-400" size={18} />
-                <h3 className="text-base font-semibold text-white">Red Zone</h3>
+            {/* Manage — Red Zone rebuilt in purple/neutral */}
+            <section className="rounded-[20px] border border-purple-100 bg-white p-5 shadow-[0_8px_30px_rgba(109,40,217,0.06)]">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-50 text-purple-700">
+                  <FiTrash2 size={17} />
+                </div>
+                <h3
+                  className={`${fredoka.className} text-[16px] font-bold text-zinc-900`}
+                >
+                  Manage campaign
+                </h3>
               </div>
-
-              <p className="mt-2 text-sm leading-6 text-gray-400">
-                Manage campaign availability or permanently remove this campaign
-                from public view.
+              <p className="mt-3 text-[13px] leading-5 text-zinc-500">
+                Manage availability or permanently remove this campaign from
+                public view.
               </p>
-
-              {campaign?.is_paused && (
-                <div className="mt-4 rounded-lg border border-amber-500/20 bg-amber-500/10 px-3 py-2">
-                  <p className="text-xs font-semibold tracking-wide text-amber-300">
-                    CAMPAIGN PAUSED
-                  </p>
-                  <p className="mt-1 text-xs text-gray-400">
-                    contributions are currently disabled.
-                  </p>
+              {campaign.is_paused && (
+                <div className="mt-3">
+                  <Notice tone="neutral">
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-zinc-400" />
+                    <p className="text-[12px] font-semibold">
+                      Campaign paused — contributions are disabled.
+                    </p>
+                  </Notice>
                 </div>
               )}
-
-              {(campaign?.status.value === "active" || campaign.is_paused) && (
+              {(campaign.status.value === "active" || campaign.is_paused) && (
                 <button
                   type="button"
                   onClick={() =>
                     handleCampaignPause(campaign.is_paused ? "resume" : "pause")
                   }
                   disabled={campaignActionLoading !== null}
-                  className={`mt-5 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${
-                    campaign.is_paused
-                      ? "bg-emerald-600 text-white hover:bg-emerald-700"
-                      : "border border-amber-500/30 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20"
-                  }`}
+                  className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-purple-700 px-4 text-[13px] font-bold text-white disabled:opacity-50"
                 >
                   {campaignActionLoading === "pause" ||
                   campaignActionLoading === "resume" ? (
-                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-current/30 border-t-current" />
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
                   ) : campaign.is_paused ? (
-                    <FiPlay size={16} />
+                    <FiPlay size={15} />
                   ) : (
-                    <FiPause size={16} />
+                    <FiPause size={15} />
                   )}
-
                   {campaignActionLoading === "pause"
                     ? "Pausing..."
                     : campaignActionLoading === "resume"
@@ -1822,160 +1444,100 @@ export default function CampaignDetailsPage() {
                         : "Pause contributions"}
                 </button>
               )}
-
               {campaignActionError && (
-                <p className="mt-3 text-sm text-red-400">
+                <p className="mt-3 text-[13px] text-zinc-700">
                   {campaignActionError}
                 </p>
               )}
-
               {campaignActionSuccess && (
-                <p className="mt-3 text-sm text-emerald-400">
+                <p className="mt-3 text-[13px] font-medium text-purple-700">
                   {campaignActionSuccess}
                 </p>
               )}
-
-              <div className="my-5 border-t border-red-500/10" />
-
-              <p className="text-xs leading-5 text-gray-500">
-                Deleting this campaign removes it from public view. Existing
-                contributions and financial records will remain preserved.
+              <div className="my-4 border-t border-purple-50" />
+              <p className="text-[12px] leading-5 text-zinc-500">
+                Deleting removes it from public view. Contributions and
+                financial records will remain preserved.
               </p>
-
               <button
                 type="button"
                 onClick={() => setShowDeleteConfirmation(true)}
                 disabled={campaignActionLoading !== null}
-                className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-400 transition hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+                className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-zinc-200 px-4 text-[13px] font-bold text-zinc-900 disabled:opacity-50"
               >
-                <FiTrash2 size={16} />
+                <FiTrash2 size={15} />
                 Delete campaign
               </button>
-            </div>
-
-            {showDeleteConfirmation && (
-              <div className="fixed inset-0 z-100 flex items-center justify-center bg-black/60 px-4 backdrop-blur-sm">
-                <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#171323] p-6 shadow-2xl">
-                  <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-full bg-red-500/10 text-red-400">
-                    <FiTrash2 size={22} />
-                  </div>
-
-                  <h2 className="text-xl font-semibold text-white">
-                    Delete campaign?
-                  </h2>
-
-                  <p className="mt-3 text-sm leading-6 text-gray-400">
-                    Are you sure you want to delete{" "}
-                    <span className="font-semibold text-white">
-                      {campaign?.name}
-                    </span>
-                    ? It will be removed from public view.
-                  </p>
-
-                  <div className="mt-4 rounded-xl border border-red-500/20 bg-red-500/5 p-3">
-                    <p className="text-xs leading-5 text-red-300">
-                      This action cannot be undone. Existing contributions and
-                      financial records will be preserved.
-                    </p>
-                  </div>
-
-                  <div className="mt-7 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                    <button
-                      type="button"
-                      onClick={() => setShowDeleteConfirmation(false)}
-                      disabled={campaignActionLoading === "delete"}
-                      className="rounded-xl border border-white/10 px-5 py-3 text-sm font-medium text-gray-300 transition hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      Cancel
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={handleCampaignDelete}
-                      disabled={campaignActionLoading === "delete"}
-                      className="flex items-center justify-center gap-2 rounded-xl bg-red-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
-                    >
-                      {campaignActionLoading === "delete" ? (
-                        <>
-                          <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-                          Deleting...
-                        </>
-                      ) : (
-                        <>
-                          <FiTrash2 size={16} />
-                          Delete campaign
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {activeArrangement && (
-              <section className="rounded-3x1 border border-green-200 bg-green-50 p-6">
-                <div className="flex items-start gap-3.5">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-green-700 shadow-sm">
-                    <FiCheckCircle size={20} />
-                  </div>
-                  <div>
-                    <h2
-                      className={`${fredoka.className} text-[17px] font-bold leading-6 text-green-900`}
-                    >
-                      Active payout arrangement
-                    </h2>
-                    <p className="mt-2 text-sm leading-6 text-green-800">
-                      This campaign currently has an active payout arrangement
-                      with {activeArrangement.allocations.length} beneficiary
-                      {activeArrangement.allocations.length === 1 ? "" : "ies"}.
-                    </p>
-                    <p className="mt-3 inline-flex rounded-full bg-green-100 px-3.5 py-1.5 text-[13px] font-bold text-green-800">
-                      Version {activeArrangement.version} · Active
-                    </p>
-                  </div>
-                </div>
-              </section>
-            )}
-
-            <section className="rounded-3x1 border border-gray-200 bg-white p-6">
-              <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-purple-50 text-purple-700">
-                  <FiCalendar size={20} />
-                </div>
-                <h2
-                  className={`${fredoka.className} text-[18px] font-bold leading-7 text-gray-900`}
-                >
-                  Key dates
-                </h2>
-              </div>
-              <div className="mt-5 space-y-4">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-sm text-gray-500">Starts</span>
-                  <span className="text-sm font-bold text-gray-900">
-                    {formatDate(campaign.dates.start_date)}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-3 border-t border-gray-100 pt-4">
-                  <span className="text-sm text-gray-500">Ends</span>
-                  <span className="text-sm font-bold text-gray-900">
-                    {formatDate(campaign.dates.end_date)}
-                  </span>
-                </div>
-              </div>
             </section>
           </aside>
         </div>
 
-        <div className="mt-10">
+        <div className="mt-6">
           <Link
             href="/my-campaigns"
-            className="inline-flex h-12 items-center gap-2 rounded-xl border border-purple-700 px-6 text-[15px] font-bold text-purple-700 transition hover:bg-purple-700 hover:text-white"
+            className="inline-flex h-12 items-center gap-2 rounded-xl border border-purple-700 px-5 text-[14px] font-bold text-purple-700"
           >
-            <FiArrowLeft size={17} />
+            <FiArrowLeft size={16} />
             Back to my campaigns
           </Link>
         </div>
       </div>
+
+      {showDeleteConfirmation && (
+        <div className="fixed inset-0 z-100 flex items-end justify-center bg-purple-950/40 px-4 pb-22 backdrop-blur-sm sm:items-center sm:pb-4">
+          <div className="w-full max-w-md rounded-[20px] border border-purple-100 bg-white p-5 shadow-2xl">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-purple-50 text-purple-700">
+              <FiTrash2 size={19} />
+            </div>
+            <h2
+              className={`${fredoka.className} mt-4 text-[19px] font-bold text-zinc-900`}
+            >
+              Delete campaign?
+            </h2>
+            <p className="mt-2 text-[14px] leading-6 text-zinc-500">
+              Are you sure you want to delete{" "}
+              <span className="font-semibold text-zinc-900">
+                {campaign.name}
+              </span>
+              ? It will be removed from public view.
+            </p>
+            <div className="mt-4 rounded-xl bg-purple-50 px-3 py-2.5">
+              <p className="text-[12px] leading-5 text-purple-900">
+                This action cannot be undone. Contributions and financial
+                records will be preserved.
+              </p>
+            </div>
+            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={() => setShowDeleteConfirmation(false)}
+                disabled={campaignActionLoading === "delete"}
+                className="h-12 rounded-xl border border-zinc-200 px-5 text-[14px] font-semibold text-zinc-700 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleCampaignDelete}
+                disabled={campaignActionLoading === "delete"}
+                className="flex h-12 items-center justify-center gap-2 rounded-xl bg-zinc-900 px-5 text-[14px] font-bold text-white disabled:opacity-60"
+              >
+                {campaignActionLoading === "delete" ? (
+                  <>
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                    Deleting...
+                  </>
+                ) : (
+                  <>
+                    <FiTrash2 size={15} />
+                    Delete campaign
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }
