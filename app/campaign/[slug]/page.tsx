@@ -1990,29 +1990,38 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
       </div>
 
       {/* STICKY BOTTOM CONTRIBUTE - always in reach */}
-      {current.is_expired ? (
-        <span className="shrink-0 rounded-full bg-gray-100 px-4 py-2.5 text-xs font-bold text-gray-500">
-          Expired
-        </span>
-      ) : current.is_paused ? (
-        <span className="shrink-0 rounded-full bg-amber-50 px-4 py-2.5 text-xs font-bold text-amber-700">
-          Paused
-        </span>
-      ) : canContribute ? (
-        <Link
-          href={contributeHref}
-          className="contribute-breathe relative flex shrink-0 items-center gap-2 overflow-hidden rounded-full bg-linear-to-r from-[#6D28D9] to-[#A78BFA] px-5 py-3 text-sm font-bold text-white"
-        >
-          <span className="contribute-shine pointer-events-none absolute inset-y-0 w-1/3 bg-linear-to-r from-transparent via-white/30 to-transparent" />
-          <FiZap size={15} />
-          Contribute
-          <FiArrowRight size={15} className="contribute-arrow" />
-        </Link>
-      ) : (
-        <span className="shrink-0 rounded-full bg-purple-100 px-4 py-2.5 text-xs font-bold text-purple-700">
-          Paused
-        </span>
-      )}
+      <div className="fixed inset-x-0 bottom-0 z-50 border-t border-purple-100 bg-white/88 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl">
+        <div className="mx-auto flex max-w-215 items-center justify-between gap-3 px-5 py-3 sm:px-6">
+          <div className="min-w-0">
+            <p className="truncate text-[13px] font-bold text-[#190D2E]">
+              Support this campaign
+            </p>
+            <p className="truncate text-xs text-gray-500">
+              {formatCurrency(remaining, fund.currency)} to go
+            </p>
+          </div>
+
+          {current.is_expired ? (
+            <span className="shrink-0 rounded-full bg-gray-100 px-4 py-2.5 text-xs font-bold text-gray-500">
+              Expired
+            </span>
+          ) : canContribute ? (
+            <Link
+              href={contributeHref}
+              className="contribute-breathe relative flex shrink-0 items-center gap-2 overflow-hidden rounded-full bg-linear-to-r from-[#6D28D9] to-[#A78BFA] px-5 py-3 text-sm font-bold text-white"
+            >
+              <span className="contribute-shine pointer-events-none absolute inset-y-0 w-1/3 bg-linear-to-r from-transparent via-white/30 to-transparent" />
+              <FiZap size={15} />
+              Contribute
+              <FiArrowRight size={15} className="contribute-arrow" />
+            </Link>
+          ) : (
+            <span className="shrink-0 rounded-full bg-purple-100 px-4 py-2.5 text-xs font-bold text-purple-700">
+              Paused
+            </span>
+          )}
+        </div>
+      </div>
 
       {/* ALL CONTRIBUTORS MODAL */}
       {contributorsOpen && (
