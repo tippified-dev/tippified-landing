@@ -1,5 +1,6 @@
 "use client";
 
+import { toJpeg } from "html-to-image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -7,8 +8,10 @@ import {
   FiArrowLeft,
   FiCheckCircle,
   FiClock,
+  FiDownload,
   FiHeart,
   FiRefreshCw,
+  FiShare2,
   FiShield,
   FiXCircle,
   FiZap,
@@ -23,6 +26,8 @@ interface PaymentDetails {
   status?: string;
   amount?: string | number;
   currency?: string;
+  payment_date?: string | null;
+  created_at?: string;
 }
 
 interface ContributionDetails {
@@ -33,7 +38,7 @@ interface ContributionDetails {
 }
 
 interface CampaignDetails {
-  title?: string;
+  name?: string;
   slug?: string;
 }
 
@@ -96,7 +101,6 @@ export default function CampaignContributionVerificationPage() {
   const slug = params.slug;
 
   const [status, setStatus] = useState<VerificationStatus>("loading");
-
   const [reference, setReference] = useState("");
   const [verification, setVerification] = useState<VerificationResponse | null>(
     null,
@@ -105,10 +109,15 @@ export default function CampaignContributionVerificationPage() {
   const [errorMessage, setErrorMessage] = useState("");
   const [attempt, setAttempt] = useState(0);
 
+  const [certificateDownloading, setCertificateDownloading] = useState(false);
+  const [certificateError, setCertificateError] = useState("");
+  const [shareLoading, setShareLoading] = useState(false);
+  const [shareMessage, setShareMessage] = useState("");
+
   const requestStarted = useRef(false);
+  const certificateRef = useRef<HTMLDivElement>(null);
 
   const campaignSlug = verification?.campaign?.slug || slug;
-
   const campaignHref = `/campaign/${encodeURIComponent(campaignSlug)}`;
 
   const verifyPayment = useCallback(
@@ -242,9 +251,164 @@ export default function CampaignContributionVerificationPage() {
       ? formatCurrency(payment.amount, payment.currency || "NGN")
       : null;
 
-  const supporterName = contribution?.is_anonymous
-    ? "Anonymous supporter"
-    : contribution?.donor_name || "Supporter";
+  // The private certificate always displays the actual donor name.
+  const supporterName = contribution?.donor_name || "Supporter";
+
+  const paymentDate = (() => {
+    if (!payment?.payment_date) return null;
+
+    const parsedDate = new Date(payment.payment_date);
+
+    if (Number.isNaN(parsedDate.getTime())) return null;
+
+    return new Intl.DateTimeFormat("en-NG", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    }).format(parsedDate);
+  })();
+
+  const certificateReference =
+    contribution?.reference || payment?.reference || reference;
+
+  const shareUrl =
+    typeof window !== "undefined"
+      ? `${window.location.origin}${campaignHref}`
+      : campaignHref;
+
+  const shareText = `I just supported this campaign on Tippified Crowdfunding.
+
+Campaign: ${campaign?.name || "Campaign"}
+
+Join me in supporting this cause.`;
+
+  const completeShareText = `${shareText}
+
+${shareUrl}`;
+
+  const encodedShareUrl = encodeURIComponent(shareUrl);
+  const encodedShareText = encodeURIComponent(shareText);
+  const encodedCompleteShareText = encodeURIComponent(completeShareText);
+
+  const generateCertificateImage = async (): Promise<string> => {
+    if (!certificateRef.current) {
+      throw new Error("Certificate is not ready.");
+    }
+
+    return toJpeg(certificateRef.current, {
+      quality: 0.98,
+      pixelRatio: 3,
+      backgroundColor: "#FBF9F5",
+      cacheBust: true,
+    });
+  };
+
+  const handleCertificateDownload = async () => {
+    if (!certificateRef.current) return;
+
+    try {
+      setCertificateDownloading(true);
+      setCertificateError("");
+
+      const imageUrl = await generateCertificateImage();
+
+      const safeName = (campaign?.name || "campaign")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "");
+
+      const link = document.createElement("a");
+
+      link.download = `tippified-contribution-${safeName}.jpg`;
+      link.href = imageUrl;
+
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    } catch {
+      setCertificateError(
+        "We couldn't generate your certificate. Please try again.",
+      );
+    } finally {
+      setCertificateDownloading(false);
+    }
+  };
+
+  const handleNativeShare = async () => {
+    if (!certificateRef.current) return;
+
+    try {
+      setShareLoading(true);
+      setShareMessage("");
+
+      const imageUrl = await generateCertificateImage();
+
+      const response = await fetch(imageUrl);
+      const blob = await response.blob();
+
+      const file = new File([blob], "tippified-contribution-certificate.jpg", {
+        type: "image/jpeg",
+      });
+
+      const shareData: ShareData = {
+        title: "My Tippified Contribution",
+        text: shareText,
+        url: shareUrl,
+        files: [file],
+      };
+
+      if (
+        typeof navigator.share === "function" &&
+        typeof navigator.canShare === "function" &&
+        navigator.canShare({ files: [file] })
+      ) {
+        await navigator.share(shareData);
+        setShareMessage("Your certificate was shared successfully.");
+        return;
+      }
+
+      // Fallback for browsers without image-sharing support.
+      const link = document.createElement("a");
+      link.href = imageUrl;
+      link.download = "tippified-contribution-certificate.jpg";
+
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      try {
+        await navigator.clipboard.writeText(completeShareText);
+        setShareMessage(
+          "Your certificate has been downloaded and the sharing message copied. Upload the image to your preferred social platform.",
+        );
+      } catch {
+        setShareMessage(
+          "Your certificate has been downloaded. You can upload it to your preferred social platform.",
+        );
+      }
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") {
+        return;
+      }
+
+      setShareMessage(
+        "We couldn't open the sharing options. Please download your certificate and share it manually.",
+      );
+    } finally {
+      setShareLoading(false);
+    }
+  };
+
+  const handleCopyShareText = async () => {
+    try {
+      await navigator.clipboard.writeText(completeShareText);
+      setShareMessage("Your campaign sharing message has been copied.");
+    } catch {
+      setShareMessage(
+        "Unable to copy automatically. Please use one of the social sharing links.",
+      );
+    }
+  };
 
   return (
     <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#F8F7FC] px-5 py-12 text-[#190D2E]">
@@ -320,11 +484,11 @@ export default function CampaignContributionVerificationPage() {
                   </p>
 
                   <div className="mt-5 space-y-4">
-                    {campaign?.title && (
+                    {campaign?.name && (
                       <div className="flex items-start justify-between gap-4">
                         <span className="text-sm text-gray-500">Campaign</span>
                         <span className="max-w-[65%] text-right text-sm font-bold">
-                          {campaign.title}
+                          {campaign.name}
                         </span>
                       </div>
                     )}
@@ -341,6 +505,17 @@ export default function CampaignContributionVerificationPage() {
                         <span className="text-sm text-gray-500">Amount</span>
                         <span className="text-right text-base font-extrabold text-purple-700">
                           {amount}
+                        </span>
+                      </div>
+                    )}
+
+                    {paymentDate && (
+                      <div className="flex items-start justify-between gap-4">
+                        <span className="text-sm text-gray-500">
+                          Payment date
+                        </span>
+                        <span className="text-right text-sm font-bold">
+                          {paymentDate}
                         </span>
                       </div>
                     )}
@@ -376,6 +551,140 @@ export default function CampaignContributionVerificationPage() {
                     Thank you for believing in this campaign. Your support
                     brings it one step closer to its goal.
                   </p>
+                </div>
+
+                {/* Certificate download */}
+                <div className="mt-7 rounded-2xl border border-purple-100 p-5">
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-purple-50 text-purple-700">
+                      <FiDownload size={21} />
+                    </div>
+
+                    <div>
+                      <h3 className="font-bold text-[#190D2E]">
+                        Your Certificate of Contribution
+                      </h3>
+                      <p className="mt-1 text-sm leading-6 text-gray-500">
+                        Download your personalised certificate as a
+                        high-resolution JPG and keep it or share it with others.
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleCertificateDownload}
+                    disabled={certificateDownloading}
+                    className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-purple-700 px-5 py-4 text-sm font-extrabold text-white transition hover:bg-purple-800 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    <FiDownload size={17} />
+                    {certificateDownloading
+                      ? "Preparing certificate..."
+                      : "Download certificate"}
+                  </button>
+
+                  {certificateError && (
+                    <p className="mt-3 text-sm text-red-600">
+                      {certificateError}
+                    </p>
+                  )}
+                </div>
+
+                {/* Social sharing */}
+                <div className="mt-6 rounded-2xl border border-purple-100 p-5">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-purple-50 text-purple-700">
+                      <FiShare2 size={21} />
+                    </div>
+
+                    <div>
+                      <h3 className="font-bold text-[#190D2E]">
+                        Share your support
+                      </h3>
+                      <p className="mt-1 text-sm leading-6 text-gray-500">
+                        Let others discover this campaign and support the cause.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-5 grid grid-cols-2 gap-3">
+                    <a
+                      href={`https://wa.me/?text=${encodedCompleteShareText}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center justify-center rounded-xl border border-green-100 bg-green-50 px-3 py-3 text-sm font-bold text-green-800 transition hover:bg-green-100"
+                    >
+                      WhatsApp
+                    </a>
+
+                    <a
+                      href={`https://www.facebook.com/sharer/sharer.php?u=${encodedShareUrl}&quote=${encodedShareText}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center justify-center rounded-xl border border-blue-100 bg-blue-50 px-3 py-3 text-sm font-bold text-blue-800 transition hover:bg-blue-100"
+                    >
+                      Facebook
+                    </a>
+
+                    <a
+                      href={`https://twitter.com/intent/tweet?text=${encodedShareText}&url=${encodedShareUrl}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center justify-center rounded-xl border border-gray-200 bg-gray-50 px-3 py-3 text-sm font-bold text-gray-900 transition hover:bg-gray-100"
+                    >
+                      X (Twitter)
+                    </a>
+
+                    <a
+                      href={`https://t.me/share/url?url=${encodedShareUrl}&text=${encodedShareText}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center justify-center rounded-xl border border-sky-100 bg-sky-50 px-3 py-3 text-sm font-bold text-sky-800 transition hover:bg-sky-100"
+                    >
+                      Telegram
+                    </a>
+                  </div>
+
+                  <div className="mt-4 border-t border-purple-100 pt-4">
+                    <p className="text-xs font-bold uppercase tracking-wider text-gray-400">
+                      Share certificate using your phone
+                    </p>
+
+                    <button
+                      type="button"
+                      onClick={handleNativeShare}
+                      disabled={shareLoading}
+                      className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-[#190D2E] px-5 py-4 text-sm font-bold text-white transition hover:bg-purple-950 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      <FiShare2 size={17} />
+                      {shareLoading
+                        ? "Preparing sharing options..."
+                        : "Instagram · TikTok · Snapchat · More"}
+                    </button>
+
+                    <p className="mt-3 text-xs leading-5 text-gray-500">
+                      Your phone&apos;s sharing options will open where
+                      supported. Choose Instagram, TikTok, Snapchat or another
+                      available app.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleCopyShareText}
+                    className="mt-3 w-full rounded-xl border border-purple-100 px-4 py-3 text-sm font-bold text-purple-700 transition hover:bg-purple-50"
+                  >
+                    Copy campaign sharing message
+                  </button>
+
+                  {shareMessage && (
+                    <p
+                      aria-live="polite"
+                      className="mt-3 text-sm leading-6 text-purple-700"
+                    >
+                      {shareMessage}
+                    </p>
+                  )}
                 </div>
 
                 <Link
@@ -479,6 +788,282 @@ export default function CampaignContributionVerificationPage() {
             </div>
           )}
         </section>
+
+        {/* Off-screen certificate used to generate the downloadable JPG. */}
+        {status === "success" && (
+          <div
+            ref={certificateRef}
+            style={{
+              position: "fixed",
+              left: "-20000px",
+              top: 0,
+              width: "1200px",
+              height: "1600px",
+              padding: "55px",
+              background: "#FBF9F5",
+              color: "#24133D",
+              fontFamily: "Georgia, serif",
+              overflow: "hidden",
+              boxSizing: "border-box",
+            }}
+          >
+            <div
+              style={{
+                width: "100%",
+                height: "100%",
+                border: "3px solid #B58A43",
+                padding: "14px",
+                boxSizing: "border-box",
+              }}
+            >
+              <div
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  border: "2px solid #51228A",
+                  padding: "75px 65px",
+                  boxSizing: "border-box",
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  textAlign: "center",
+                  position: "relative",
+                }}
+              >
+                <div
+                  style={{
+                    fontFamily: "Arial, sans-serif",
+                    fontSize: "30px",
+                    fontWeight: 800,
+                    letterSpacing: "5px",
+                    color: "#51228A",
+                  }}
+                >
+                  TIPPI FIED
+                </div>
+
+                <div
+                  style={{
+                    marginTop: "12px",
+                    fontFamily: "Arial, sans-serif",
+                    fontSize: "17px",
+                    fontWeight: 600,
+                    letterSpacing: "5px",
+                    color: "#A17A3E",
+                  }}
+                >
+                  CROWDFUNDING
+                </div>
+
+                <div
+                  style={{
+                    width: "120px",
+                    height: "3px",
+                    background: "#B58A43",
+                    marginTop: "55px",
+                  }}
+                />
+
+                <p
+                  style={{
+                    marginTop: "55px",
+                    fontSize: "24px",
+                    letterSpacing: "7px",
+                    color: "#9B7B49",
+                    textTransform: "uppercase",
+                  }}
+                >
+                  Certificate of
+                </p>
+
+                <h1
+                  style={{
+                    marginTop: "12px",
+                    fontSize: "68px",
+                    lineHeight: 1.15,
+                    fontWeight: 700,
+                    color: "#321451",
+                  }}
+                >
+                  Contribution
+                </h1>
+
+                <p
+                  style={{
+                    marginTop: "65px",
+                    fontFamily: "Arial, sans-serif",
+                    fontSize: "24px",
+                    color: "#71677C",
+                  }}
+                >
+                  I just supported this campaign on Tippified Crowdfunding
+                </p>
+
+                <h2
+                  style={{
+                    marginTop: "30px",
+                    fontSize: "57px",
+                    lineHeight: 1.2,
+                    fontWeight: 700,
+                    color: "#51228A",
+                    maxWidth: "900px",
+                    overflowWrap: "anywhere",
+                  }}
+                >
+                  {supporterName}
+                </h2>
+
+                <div
+                  style={{
+                    width: "180px",
+                    height: "2px",
+                    background: "#B58A43",
+                    marginTop: "30px",
+                  }}
+                />
+
+                <p
+                  style={{
+                    marginTop: "45px",
+                    fontFamily: "Arial, sans-serif",
+                    fontSize: "23px",
+                    color: "#71677C",
+                  }}
+                >
+                  For supporting the campaign
+                </p>
+
+                <h3
+                  style={{
+                    marginTop: "20px",
+                    fontSize: "38px",
+                    lineHeight: 1.35,
+                    color: "#321451",
+                    maxWidth: "900px",
+                    overflowWrap: "anywhere",
+                  }}
+                >
+                  {campaign?.name || "Campaign"}
+                </h3>
+
+                {amount && (
+                  <>
+                    <p
+                      style={{
+                        marginTop: "55px",
+                        fontFamily: "Arial, sans-serif",
+                        fontSize: "19px",
+                        letterSpacing: "3px",
+                        color: "#9B7B49",
+                      }}
+                    >
+                      CONTRIBUTION AMOUNT
+                    </p>
+
+                    <p
+                      style={{
+                        marginTop: "15px",
+                        fontSize: "52px",
+                        fontWeight: 700,
+                        color: "#51228A",
+                      }}
+                    >
+                      {amount}
+                    </p>
+                  </>
+                )}
+
+                <div
+                  style={{
+                    marginTop: "65px",
+                    width: "100%",
+                    padding: "28px",
+                    background: "#F2ECF8",
+                    border: "1px solid #E0D2EE",
+                    boxSizing: "border-box",
+                    fontFamily: "Arial, sans-serif",
+                  }}
+                >
+                  {paymentDate && (
+                    <p style={{ fontSize: "19px", color: "#655575" }}>
+                      Contribution date: {paymentDate}
+                    </p>
+                  )}
+
+                  <p
+                    style={{
+                      marginTop: paymentDate ? "18px" : 0,
+                      fontSize: "17px",
+                      color: "#655575",
+                    }}
+                  >
+                    Contribution reference
+                  </p>
+
+                  <p
+                    style={{
+                      marginTop: "10px",
+                      fontSize: "19px",
+                      fontWeight: 700,
+                      color: "#321451",
+                      overflowWrap: "anywhere",
+                    }}
+                  >
+                    {certificateReference}
+                  </p>
+                </div>
+
+                <div
+                  style={{
+                    marginTop: "auto",
+                    paddingTop: "45px",
+                    fontFamily: "Arial, sans-serif",
+                  }}
+                >
+                  <div
+                    style={{
+                      width: "100px",
+                      height: "100px",
+                      borderRadius: "50%",
+                      border: "3px solid #B58A43",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      margin: "0 auto 25px",
+                      color: "#51228A",
+                      fontFamily: "Georgia, serif",
+                      fontSize: "43px",
+                      fontWeight: 700,
+                    }}
+                  >
+                    T
+                  </div>
+
+                  <p
+                    style={{
+                      fontSize: "19px",
+                      fontWeight: 800,
+                      letterSpacing: "4px",
+                      color: "#51228A",
+                    }}
+                  >
+                    DISCOVER. CELEBRATE. SUPPORT.
+                  </p>
+
+                  <p
+                    style={{
+                      marginTop: "15px",
+                      fontSize: "17px",
+                      color: "#8A7F92",
+                    }}
+                  >
+                    Tippified Crowdfunding
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         <p className="mt-6 text-center text-xs leading-6 text-gray-400">
           Payments are securely processed through Paystack.
