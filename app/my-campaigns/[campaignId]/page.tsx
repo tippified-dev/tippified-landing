@@ -166,6 +166,7 @@ interface CampaignDetails {
   is_paused: boolean;
   paused_at: string | null;
   is_deleted: boolean;
+  is_expired: boolean;
 }
 
 interface CampaignDetailsResponse {
@@ -272,6 +273,9 @@ export default function CampaignDetailsPage() {
 
   const [campaignActionError, setCampaignActionError] = useState("");
   const [campaignActionSuccess, setCampaignActionSuccess] = useState("");
+  const [renewalLoading, setRenewalLoading] = useState(false);
+  const [renewalError, setRenewalError] = useState("");
+  const [renewalSuccess, setRenewalSuccess] = useState("");
 
   const [campaign, setCampaign] = useState<CampaignDetails | null>(null);
   const [loading, setLoading] = useState(true);
@@ -610,6 +614,91 @@ export default function CampaignDetailsPage() {
       );
     } finally {
       setCampaignActionLoading(null);
+    }
+  };
+
+  const handleCampaignRenewal = async () => {
+    if (!campaign) return;
+
+    try {
+      setRenewalLoading(true);
+      setRenewalError("");
+      setRenewalSuccess("");
+
+      const csrfResponse = await fetch(
+        `${API_BASE_URL}/api/crowdfunding/csrf/`,
+        {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+        },
+      );
+
+      const csrfData = (await csrfResponse.json()) as {
+        csrfToken?: unknown;
+      };
+
+      if (!csrfResponse.ok || typeof csrfData.csrfToken !== "string") {
+        throw new Error("Unable to obtain CSRF protection token.");
+      }
+
+      const response = await fetch(
+        `${API_BASE_URL}/api/crowdfunding/campaigns/renew/`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfData.csrfToken,
+          },
+          body: JSON.stringify({
+            campaign_id: campaign.id,
+          }),
+        },
+      );
+
+      const data = (await response.json()) as {
+        success?: boolean;
+        message?: string;
+        detail?: string;
+        campaign?: {
+          id: number;
+          start_date: string | null;
+          end_date: string;
+          is_paused: boolean;
+        };
+      };
+
+      if (!response.ok || !data.success || !data.campaign) {
+        throw new Error(data.detail || "Unable to renew this campaign.");
+      }
+
+      setCampaign((current) =>
+        current
+          ? {
+              ...current,
+              is_expired: false,
+              dates: {
+                ...current.dates,
+                start_date: data.campaign!.start_date,
+                end_date: data.campaign!.end_date,
+              },
+            }
+          : current,
+      );
+
+      setRenewalSuccess(
+        data.message ||
+          "Campaign successfully renewed for another three months.",
+      );
+    } catch (err: unknown) {
+      setRenewalError(
+        err instanceof Error
+          ? err.message
+          : "Something went wrong while renewing the campaign.",
+      );
+    } finally {
+      setRenewalLoading(false);
     }
   };
 
@@ -1646,6 +1735,38 @@ export default function CampaignDetailsPage() {
                 <InformationRow label="Status" value={campaign.status.label} />
               </div>
             </section>
+
+            {campaign.is_expired && !campaign.is_deleted && (
+              <div className="mb-5 rounded-xl border border-purple-500/20 bg-purple-500/5 p-4">
+                <div className="mb-3">
+                  <h3 className="font-semibold text-white">Campaign expired</h3>
+                  <p className="mt-1 text-sm text-gray-400">
+                    Your fundraising period has ended before reaching its
+                    target. You can renew this campaign for another three
+                    months.
+                  </p>
+                </div>
+
+                {renewalError && (
+                  <p className="mb-3 text-sm text-red-400">{renewalError}</p>
+                )}
+
+                {renewalSuccess && (
+                  <p className="mb-3 text-sm text-green-400">
+                    {renewalSuccess}
+                  </p>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleCampaignRenewal}
+                  disabled={renewalLoading}
+                  className="rounded-xl bg-purple-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {renewalLoading ? "Renewing..." : "Renew campaign"}
+                </button>
+              </div>
+            )}
 
             {/* Red Zone */}
             <div className="mt-6 rounded-2xl border border-red-500/20 bg-red-500/0.3 p-5">
