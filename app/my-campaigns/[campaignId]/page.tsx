@@ -1656,7 +1656,7 @@ export default function CampaignDetailsPage() {
                     CAMPAIGN PAUSED
                   </p>
                   <p className="mt-1 text-xs text-gray-400">
-                    Contributions are currently disabled.
+                    oops! contributions are currently disabled.
                   </p>
                 </div>
               )}
