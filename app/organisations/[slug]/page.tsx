@@ -455,7 +455,7 @@ export default function PublicOrganisationPage() {
                 onChange={(event) => setApprovalEmail(event.target.value)}
                 placeholder="Enter your contribution email"
                 disabled={approvalLoading}
-                className="min-w-0 flex-1 rounded-xl border border-purple-100 bg-purple-50/40 px-4 py-3 text-sm text-[#190D2E] outline-none transition focus:border-purple-500 focus:ring-2 focus:ring-purple-100"
+                className="min-w-0 flex-1 rounded-xl border border-purple-100 bg-purple-50/40 px-4 py-3 text-base text-[#190D2E] outline-none transition focus:border-purple-500 focus:ring-2 focus:ring-purple-100"
               />
 
               <button
