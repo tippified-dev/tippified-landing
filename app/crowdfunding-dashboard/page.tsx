@@ -2551,14 +2551,14 @@ export default function CrowdfundingDashboard() {
                         Organisation logo
                       </h3>
 
-                      <div className="flex h-32 w-32 items-center justify-center overflow-hidden rounded-xl border border-dashed border-gray-300 bg-gray-50">
+                      <div className="relative h-32 w-32 shrink-0 overflow-hidden rounded-xl border border-dashed border-gray-300 bg-gray-50">
                         {account.logo_url ? (
                           <Image
                             src={account.logo_url}
                             alt="Organisation logo"
                             fill
                             sizes="128px"
-                            className="object-cover"
+                            className="object-contain"
                           />
                         ) : (
                           <span className="px-3 text-center text-xs text-gray-400">
