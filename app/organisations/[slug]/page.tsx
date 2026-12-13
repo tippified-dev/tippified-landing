@@ -17,6 +17,7 @@ interface Organisation {
   cover_image_url: string | null;
   number_of_campaigns: number;
   lifetime_total_raised: string;
+  approval_count: number;
   created_at: string;
 }
 
@@ -48,6 +49,13 @@ export default function PublicOrganisationPage() {
   const [data, setData] = useState<OrganisationResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [approvalEmail, setApprovalEmail] = useState("");
+  const [approvalOtp, setApprovalOtp] = useState("");
+  const [approvalStep, setApprovalStep] = useState<"email" | "otp">("email");
+  const [approvalLoading, setApprovalLoading] = useState(false);
+  const [approvalMessage, setApprovalMessage] = useState("");
+  const [approvalError, setApprovalError] = useState("");
+  const [approvalCount, setApprovalCount] = useState(0);
 
   useEffect(() => {
     if (!slug) return;
@@ -93,6 +101,7 @@ export default function PublicOrganisationPage() {
         }
 
         setData(parsed);
+        setApprovalCount(parsed.organisation.approval_count ?? 0);
       } catch (err: unknown) {
         if (err instanceof Error && err.name === "AbortError") return;
 
@@ -112,6 +121,111 @@ export default function PublicOrganisationPage() {
 
     return () => controller.abort();
   }, [slug]);
+
+  const requestApprovalOtp = async () => {
+    setApprovalError("");
+    setApprovalMessage("");
+
+    if (!approvalEmail.trim()) {
+      setApprovalError("Please enter your support email.");
+      return;
+    }
+
+    try {
+      setApprovalLoading(true);
+
+      const response = await fetch(
+        `${API_BASE_URL}/api/crowdfunding/public/organisations/${encodeURIComponent(slug)}/approvals/request-otp/`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify({
+            email: approvalEmail.trim().toLowerCase(),
+          }),
+        },
+      );
+
+      const result = (await response.json()) as {
+        detail?: string;
+      };
+
+      if (!response.ok) {
+        throw new Error(
+          result.detail || "Unable to send your verification code.",
+        );
+      }
+
+      setApprovalStep("otp");
+      setApprovalMessage(
+        result.detail || "A verification code has been sent to your email.",
+      );
+    } catch (err: unknown) {
+      setApprovalError(
+        err instanceof Error
+          ? err.message
+          : "Something went wrong. Please try again.",
+      );
+    } finally {
+      setApprovalLoading(false);
+    }
+  };
+
+  const verifyApprovalOtp = async () => {
+    setApprovalError("");
+    setApprovalMessage("");
+
+    if (!/^\d{6}$/.test(approvalOtp.trim())) {
+      setApprovalError("Enter your six-digit verification code.");
+      return;
+    }
+
+    try {
+      setApprovalLoading(true);
+
+      const response = await fetch(
+        `${API_BASE_URL}/api/crowdfunding/public/organisations/${encodeURIComponent(slug)}/approvals/verify-otp/`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify({
+            email: approvalEmail.trim().toLowerCase(),
+            otp: approvalOtp.trim(),
+          }),
+        },
+      );
+
+      const result = (await response.json()) as {
+        detail?: string;
+        approved?: boolean;
+      };
+
+      if (!response.ok) {
+        throw new Error(result.detail || "Unable to verify your approval.");
+      }
+
+      setApprovalCount((count) => count + 1);
+      setApprovalOtp("");
+      setApprovalEmail("");
+      setApprovalStep("email");
+      setApprovalMessage(
+        result.detail || "Your approval has been recorded successfully.",
+      );
+    } catch (err: unknown) {
+      setApprovalError(
+        err instanceof Error
+          ? err.message
+          : "Something went wrong. Please try again.",
+      );
+    } finally {
+      setApprovalLoading(false);
+    }
+  };
 
   const formatAmount = (amount: string, currency: string) => {
     const value = Number(amount);
@@ -266,7 +380,7 @@ export default function PublicOrganisationPage() {
                   {formatLifetimeAmount(organisation.lifetime_total_raised)}
                 </p>
                 <p className="mt-1 text-xs font-medium text-gray-500">
-                  Lifetime raised
+                  All-time raised
                 </p>
               </div>
 
@@ -282,6 +396,34 @@ export default function PublicOrganisationPage() {
           </div>
         </section>
 
+        {/* ORGANISATION APPROVALS */}
+        <section className="mt-8 rounded-3xl border border-purple-100 bg-white p-6 shadow-sm md:p-8">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-purple-600">
+                Community trust
+              </p>
+              <h2 className="mt-2 text-xl font-bold text-[#190D2E]">
+                Organisation approvals
+              </h2>
+              <p className="mt-2 text-sm text-gray-500">
+                Loyal Tippified contributors can approve this organisation.
+              </p>
+            </div>
+
+            <div className="rounded-2xl bg-purple-50 px-6 py-4">
+              <p className="text-3xl font-extrabold text-purple-700">
+                {approvalCount}
+              </p>
+              <p className="mt-1 text-xs font-medium text-gray-500">
+                {approvalCount === 1
+                  ? "Person has approved"
+                  : "People have approved"}
+              </p>
+            </div>
+          </div>
+        </section>
+
         {/* ABOUT */}
         {organisation.about && (
           <section className="mt-8 rounded-3xl border border-purple-100 bg-white p-6 shadow-sm md:p-8">
@@ -293,6 +435,105 @@ export default function PublicOrganisationPage() {
             </p>
           </section>
         )}
+
+        {/* APPROVE ORGANISATION */}
+        <section className="mt-6 rounded-3xl border border-purple-100 bg-white p-6 shadow-sm md:p-8">
+          <h2 className="text-xl font-bold text-[#190D2E]">
+            Approve {organisation.name}
+          </h2>
+
+          <p className="mt-2 text-sm leading-6 text-gray-500">
+            Have you supported a campaign on Tippified? Verify your contribution
+            email to show your approval of this organisation.
+          </p>
+
+          {approvalStep === "email" ? (
+            <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+              <input
+                type="email"
+                value={approvalEmail}
+                onChange={(event) => setApprovalEmail(event.target.value)}
+                placeholder="Enter your contribution email"
+                disabled={approvalLoading}
+                className="min-w-0 flex-1 rounded-xl border border-purple-100 bg-purple-50/40 px-4 py-3 text-sm text-[#190D2E] outline-none transition focus:border-purple-500 focus:ring-2 focus:ring-purple-100"
+              />
+
+              <button
+                type="button"
+                onClick={() => void requestApprovalOtp()}
+                disabled={approvalLoading}
+                className="rounded-xl bg-purple-700 px-6 py-3 text-sm font-bold text-white transition hover:bg-purple-800 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {approvalLoading ? "Sending..." : "Send verification code"}
+              </button>
+            </div>
+          ) : (
+            <div className="mt-5 space-y-4">
+              <p className="text-sm text-gray-500">
+                Enter the six-digit verification code sent to{" "}
+                <span className="font-semibold text-[#190D2E]">
+                  {approvalEmail}
+                </span>
+              </p>
+
+              <input
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                value={approvalOtp}
+                onChange={(event) =>
+                  setApprovalOtp(
+                    event.target.value.replace(/\D/g, "").slice(0, 6),
+                  )
+                }
+                placeholder="Enter six-digit code"
+                disabled={approvalLoading}
+                className="w-full rounded-xl border border-purple-100 bg-purple-50/40 px-4 py-3 text-base tracking-[0.3em] text-[#190D2E] outline-none transition focus:border-purple-500 focus:ring-2 focus:ring-purple-100 sm:max-w-xs"
+              />
+
+              <div className="flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={() => void verifyApprovalOtp()}
+                  disabled={approvalLoading || approvalOtp.length !== 6}
+                  className="rounded-xl bg-purple-700 px-6 py-3 text-sm font-bold text-white transition hover:bg-purple-800 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {approvalLoading ? "Verifying..." : "Verify and approve"}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setApprovalStep("email");
+                    setApprovalOtp("");
+                    setApprovalError("");
+                    setApprovalMessage("");
+                  }}
+                  disabled={approvalLoading}
+                  className="rounded-xl border border-purple-200 px-5 py-3 text-sm font-semibold text-purple-700 transition hover:bg-purple-50 disabled:opacity-60"
+                >
+                  Change email
+                </button>
+              </div>
+            </div>
+          )}
+
+          {approvalMessage && (
+            <p
+              role="status"
+              className="mt-4 text-sm font-medium text-green-700"
+            >
+              {approvalMessage}
+            </p>
+          )}
+
+          {approvalError && (
+            <p role="alert" className="mt-4 text-sm font-medium text-red-600">
+              {approvalError}
+            </p>
+          )}
+        </section>
 
         {/* CAMPAIGNS */}
         <section className="mt-12">
