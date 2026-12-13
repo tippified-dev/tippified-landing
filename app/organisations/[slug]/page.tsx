@@ -16,6 +16,7 @@ interface Organisation {
   logo_url: string | null;
   cover_image_url: string | null;
   number_of_campaigns: number;
+  lifetime_total_raised: string;
   created_at: string;
 }
 
@@ -143,6 +144,18 @@ export default function PublicOrganisationPage() {
     return Math.min((raisedAmount / targetAmount) * 100, 100);
   };
 
+  const formatLifetimeAmount = (amount: string) => {
+    const value = Number(amount);
+
+    if (!Number.isFinite(value)) return "₦0";
+
+    return new Intl.NumberFormat("en-NG", {
+      style: "currency",
+      currency: "NGN",
+      maximumFractionDigits: 0,
+    }).format(value);
+  };
+
   if (loading) {
     return (
       <main className="min-h-screen bg-[#F8F7FC] px-5 py-24">
@@ -184,6 +197,7 @@ export default function PublicOrganisationPage() {
   }
 
   const { organisation, campaigns } = data;
+  const memberSince = new Date(organisation.created_at).getFullYear();
 
   return (
     <main className="min-h-screen bg-[#F8F7FC] pb-20">
@@ -241,15 +255,29 @@ export default function PublicOrganisationPage() {
                     .join(", ")}
                 </p>
               )}
+              <p className="mt-2 text-sm font-medium text-gray-500">
+                Member since: {memberSince}
+              </p>
             </div>
 
-            <div className="rounded-2xl bg-purple-50 px-5 py-4 sm:min-w-32">
-              <p className="text-2xl font-extrabold text-purple-700">
-                {organisation.number_of_campaigns}
-              </p>
-              <p className="mt-1 text-xs font-medium text-gray-500">
-                Public campaigns
-              </p>
+            <div className="flex flex-wrap gap-3">
+              <div className="rounded-2xl bg-purple-50 px-5 py-4">
+                <p className="text-xl font-extrabold text-purple-700">
+                  {formatLifetimeAmount(organisation.lifetime_total_raised)}
+                </p>
+                <p className="mt-1 text-xs font-medium text-gray-500">
+                  Lifetime raised
+                </p>
+              </div>
+
+              <div className="rounded-2xl bg-purple-50 px-5 py-4">
+                <p className="text-2xl font-extrabold text-purple-700">
+                  {organisation.number_of_campaigns}
+                </p>
+                <p className="mt-1 text-xs font-medium text-gray-500">
+                  Public campaigns
+                </p>
+              </div>
             </div>
           </div>
         </section>
