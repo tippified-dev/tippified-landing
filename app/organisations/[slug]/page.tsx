@@ -709,7 +709,7 @@ export default function PublicOrganisationPage() {
         )}
         {data?.organisation.cac_number && (
           <div className="mt-5">
-            <p className="text-sm text-gray-500">CAC Registration Number</p>
+            <p className="text-sm text-gray-500">CAC Reg Number</p>
             <p className="font-semibold text-gray-900">
               {data?.organisation.cac_number}
             </p>
