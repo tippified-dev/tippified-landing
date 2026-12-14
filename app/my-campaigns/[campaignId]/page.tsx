@@ -910,7 +910,7 @@ export default function CampaignDetailsPage() {
                 )}
                 {isApproved && !subscriptionActive && (
                   <Link
-                    href={`/crowdfunding/checkout/${campaign.id}`}
+                    href="/crowdfunding/checkout"
                     className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-purple-700 px-5 text-[14px] font-bold text-white sm:w-auto"
                   >
                     Activate this campaign <FiExternalLink size={15} />

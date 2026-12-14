@@ -2372,7 +2372,7 @@ export default function OrganizationCrowdfundingCampaignPage() {
               <button
                 type="button"
                 onClick={() => {
-                  window.location.href = "/crowdfunding/checkout/confirmation";
+                  window.location.href = "/crowdfunding/checkout";
                 }}
                 className="w-full rounded-xl bg-purple-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-purple-800"
               >

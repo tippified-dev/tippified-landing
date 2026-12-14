@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const API_BASE_URL = "https://api.tippified.com";
@@ -30,10 +30,8 @@ interface VerificationResponse {
 }
 
 export default function PaymentConfirmationPage() {
-  const params = useParams<{ campaignId: string }>();
   const searchParams = useSearchParams();
 
-  const campaignId = params.campaignId;
   const reference = searchParams.get("reference") || searchParams.get("trxref");
 
   const [status, setStatus] = useState<PaymentStatus | null>(null);
@@ -45,7 +43,6 @@ export default function PaymentConfirmationPage() {
   const [attempts, setAttempts] = useState(0);
 
   const requestInProgress = useRef(false);
-  const mounted = useRef(false);
 
   const verifyPayment = useCallback(
     async (manual = false) => {
@@ -104,25 +101,16 @@ export default function PaymentConfirmationPage() {
   );
 
   useEffect(() => {
-    mounted.current = true;
-
     if (!reference) {
       setStatus("failed");
       setMessage(
         "We could not find a payment reference. Please contact support if you completed a payment.",
       );
       setLoading(false);
-
-      return () => {
-        mounted.current = false;
-      };
+      return;
     }
 
     verifyPayment();
-
-    return () => {
-      mounted.current = false;
-    };
   }, [reference, verifyPayment]);
 
   // Automatically retry while the payment is still pending.
@@ -219,8 +207,6 @@ export default function PaymentConfirmationPage() {
               <h1 className="text-2xl font-extrabold sm:text-3xl">
                 Thank you!
               </h1>
-
-              <p className="font-bold text-xs ">Campaign id: {campaignId}</p>
 
               <p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-gray-500">
                 {message}
@@ -339,7 +325,7 @@ export default function PaymentConfirmationPage() {
             </p>
 
             <h1 className="text-2xl font-extrabold">
-              We couldn&apos;s complete your payment
+              We couldn&apos;t complete your payment
             </h1>
 
             <p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-gray-500">

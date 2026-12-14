@@ -2,7 +2,6 @@
 
 import { bricolage, fredoka } from "@/app/font";
 import Link from "next/link";
-import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   FiAlertCircle,
@@ -17,67 +16,66 @@ import {
 
 const API_BASE_URL = "https://api.tippified.com";
 
-interface CampaignDetails {
-  id: number;
-  name: string;
-  slug: string;
-}
-
-interface CampaignDetailsResponse {
+interface SubscriptionResponse {
   success: boolean;
-  subscription_active: boolean;
-  campaign: CampaignDetails;
+  subscription?: {
+    plan: string;
+    is_pro: boolean;
+    status: string;
+  };
   message?: string;
 }
 
 interface SetupResponse {
   success: boolean;
   authorization_url?: string;
+  reference?: string;
   message?: string;
 }
 
 export default function CrowdfundingCheckoutPage() {
-  const params = useParams<{ campaignId: string }>();
-  const campaignId = params.campaignId;
-
-  const [campaign, setCampaign] = useState<CampaignDetails | null>(null);
   const [loading, setLoading] = useState(true);
   const [startingPayment, setStartingPayment] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [error, setError] = useState("");
+  const [alreadySubscribed, setAlreadySubscribed] = useState(false);
+
+  // --------------------------------------------------
+  // CHECK ORGANISATION SUBSCRIPTION
+  // --------------------------------------------------
 
   useEffect(() => {
-    if (!campaignId) return;
-
     const controller = new AbortController();
 
-    const fetchCampaign = async () => {
+    const checkSubscription = async () => {
       try {
         setLoading(true);
         setError("");
 
         const response = await fetch(
-          `${API_BASE_URL}/api/crowdfunding/my-campaigns/${campaignId}/`,
+          `${API_BASE_URL}/api/crowdfunding/subscription/`,
           {
             method: "GET",
             credentials: "include",
             cache: "no-store",
             signal: controller.signal,
+            headers: {
+              Accept: "application/json",
+            },
           },
         );
 
-        const data = (await response.json()) as CampaignDetailsResponse;
+        const data = (await response.json()) as SubscriptionResponse;
 
         if (!response.ok || !data.success) {
-          throw new Error(data.message || "Unable to load campaign details.");
+          throw new Error(
+            data.message || "Unable to verify your subscription details.",
+          );
         }
 
-        if (data.subscription_active) {
-          setError("Your organisation already has an active subscription.");
-          return;
+        if (data.subscription?.is_pro) {
+          setAlreadySubscribed(true);
         }
-
-        setCampaign(data.campaign);
       } catch (err: unknown) {
         if (err instanceof Error && err.name === "AbortError") return;
 
@@ -93,10 +91,14 @@ export default function CrowdfundingCheckoutPage() {
       }
     };
 
-    fetchCampaign();
+    checkSubscription();
 
     return () => controller.abort();
-  }, [campaignId]);
+  }, []);
+
+  // --------------------------------------------------
+  // INITIALISE PAYMENT
+  // --------------------------------------------------
 
   const handlePayment = async () => {
     if (!acceptedTerms) {
@@ -109,6 +111,7 @@ export default function CrowdfundingCheckoutPage() {
       setError("");
 
       // STEP 1: Obtain CSRF token
+
       const csrfResponse = await fetch(
         `${API_BASE_URL}/api/crowdfunding/csrf/`,
         {
@@ -126,9 +129,10 @@ export default function CrowdfundingCheckoutPage() {
         );
       }
 
-      // STEP 2: Initialise subscription payment
+      // STEP 2: Initialise organisation subscription payment
+
       const response = await fetch(
-        `${API_BASE_URL}/api/crowdfunding/subscription/setup/${campaignId}/`,
+        `${API_BASE_URL}/api/crowdfunding/subscription/setup/`,
         {
           method: "POST",
           credentials: "include",
@@ -155,6 +159,7 @@ export default function CrowdfundingCheckoutPage() {
       }
 
       // STEP 3: Redirect to Paystack
+
       window.location.assign(data.authorization_url);
     } catch (err: unknown) {
       setError(
@@ -175,6 +180,7 @@ export default function CrowdfundingCheckoutPage() {
       <div className="pointer-events-none absolute top-162.5 -left-32 h-96 w-96 rounded-full bg-purple-100/50 blur-3xl" />
 
       {/* Header */}
+
       <header className="relative z-10 border-b border-purple-100/80 bg-white/90 backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-8">
           <Link
@@ -193,12 +199,14 @@ export default function CrowdfundingCheckoutPage() {
 
       <div className="relative mx-auto max-w-3xl px-4 py-8 md:px-8 md:py-12">
         <Link
-          href={`/my-campaigns/${campaignId}`}
+          href="/crowdfunding"
           className="mb-9 inline-flex items-center gap-2 text-[14px] font-semibold text-gray-500 transition hover:text-purple-700"
         >
           <FiArrowLeft size={17} />
-          Back to campaign
+          Back to crowdfunding
         </Link>
+
+        {/* Loading */}
 
         {loading ? (
           <div className="animate-pulse">
@@ -215,7 +223,35 @@ export default function CrowdfundingCheckoutPage() {
               <div className="mt-7 h-14 rounded-xl bg-purple-100" />
             </div>
           </div>
-        ) : error && !campaign ? (
+        ) : alreadySubscribed ? (
+          /* Already subscribed */
+
+          <div className="rounded-[28px] border border-green-100 bg-white p-8 text-center shadow-sm sm:p-10">
+            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-green-50 text-green-600">
+              <FiCheckCircle size={27} />
+            </div>
+
+            <h1
+              className={`${fredoka.className} text-[25px] font-bold text-gray-900`}
+            >
+              You are already on Pro
+            </h1>
+
+            <p className="mx-auto mt-3 max-w-md text-[14px] leading-6 text-gray-500">
+              Your organisation already has an active Pro subscription. You do
+              not need to complete another subscription setup.
+            </p>
+
+            <Link
+              href="/crowdfunding/dashboard"
+              className={`${fredoka.className} mt-7 inline-flex h-12 items-center justify-center rounded-xl bg-purple-700 px-7 text-[15px] font-bold text-white transition hover:bg-purple-800`}
+            >
+              Go to dashboard
+            </Link>
+          </div>
+        ) : error && !startingPayment ? (
+          /* Loading / subscription error */
+
           <div className="rounded-[28px] border border-red-100 bg-white p-8 text-center shadow-sm sm:p-10">
             <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-red-50 text-red-600">
               <FiShield size={26} />
@@ -231,16 +267,18 @@ export default function CrowdfundingCheckoutPage() {
               {error}
             </p>
 
-            <Link
-              href={`/my-campaigns/${campaignId}`}
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
               className={`${fredoka.className} mt-7 inline-flex h-12 items-center justify-center rounded-xl bg-purple-700 px-7 text-[15px] font-bold text-white transition hover:bg-purple-800`}
             >
-              Return to campaign
-            </Link>
+              Try again
+            </button>
           </div>
-        ) : campaign ? (
+        ) : (
           <>
             {/* Introduction */}
+
             <div className="mb-9 text-center">
               <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-[22px] bg-purple-100 text-purple-700 shadow-sm shadow-purple-100">
                 <FiCreditCard size={27} />
@@ -254,91 +292,99 @@ export default function CrowdfundingCheckoutPage() {
               <h1
                 className={`${fredoka.className} text-[32px] font-bold leading-tight tracking-tight text-gray-900 sm:text-[39px]`}
               >
-                Activate your campaign
+                Upgrade your organisation
               </h1>
 
               <p className="mx-auto mt-3 max-w-lg text-[14px] leading-7 text-gray-500 sm:text-[15px]">
-                One simple setup gives your organisation access to
-                Tippified&apos;s crowdfunding infrastructure and Pro features.
+                One simple subscription gives your organisation access to
+                Tippified&apos;s crowdfunding infrastructure and Pro features
+                across its eligible campaigns.
               </p>
 
               {/* Progress */}
-              <div className="mx-auto mt-8 flex max-w-md items-start">
-                {["Campaign", "Card setup", "Live"].map((label, index) => {
-                  const active = index <= 1;
 
-                  return (
-                    <div key={label} className="flex-1">
-                      <div className="flex items-center">
-                        <div
-                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[12px] font-bold ${
-                            active
-                              ? "bg-purple-700 text-white"
-                              : "bg-gray-100 text-gray-400"
-                          }`}
-                        >
-                          {index === 0 ? (
-                            <FiCheckCircle size={16} />
-                          ) : (
-                            index + 1
+              <div className="mx-auto mt-8 flex max-w-md items-start">
+                {["Organisation", "Card setup", "Pro access"].map(
+                  (label, index) => {
+                    const active = index <= 1;
+
+                    return (
+                      <div key={label} className="flex-1">
+                        <div className="flex items-center">
+                          <div
+                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[12px] font-bold ${
+                              active
+                                ? "bg-purple-700 text-white"
+                                : "bg-gray-100 text-gray-400"
+                            }`}
+                          >
+                            {index === 0 ? (
+                              <FiCheckCircle size={16} />
+                            ) : (
+                              index + 1
+                            )}
+                          </div>
+
+                          {index !== 2 && (
+                            <div
+                              className={`h-0.75 flex-1 rounded-full ${
+                                index === 0 ? "bg-purple-700" : "bg-gray-100"
+                              }`}
+                            />
                           )}
                         </div>
 
-                        {index !== 2 && (
-                          <div
-                            className={`h-0.75 flex-1 rounded-full ${
-                              index === 0 ? "bg-purple-700" : "bg-gray-100"
-                            }`}
-                          />
-                        )}
+                        <p
+                          className={`mt-2.5 text-left text-[11px] font-bold sm:text-[12px] ${
+                            index === 1
+                              ? "text-purple-700"
+                              : active
+                                ? "text-gray-700"
+                                : "text-gray-400"
+                          }`}
+                        >
+                          {label}
+                        </p>
                       </div>
-
-                      <p
-                        className={`mt-2.5 text-left text-[11px] font-bold sm:text-[12px] ${
-                          index === 1
-                            ? "text-purple-700"
-                            : active
-                              ? "text-gray-700"
-                              : "text-gray-400"
-                        }`}
-                      >
-                        {label}
-                      </p>
-                    </div>
-                  );
-                })}
+                    );
+                  },
+                )}
               </div>
             </div>
 
             {/* Checkout card */}
+
             <div className="overflow-hidden rounded-[30px] border border-purple-100/70 bg-white shadow-[0_25px_90px_-35px_rgba(109,40,217,0.25)]">
-              {/* Campaign information */}
+              {/* Organisation subscription information */}
+
               <div className="border-b border-gray-100 p-6 sm:p-8">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <p className="text-[11px] font-bold uppercase tracking-[1.4px] text-gray-400">
-                    Approved campaign
+                    Organisation plan
                   </p>
 
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-green-50 px-3 py-1.5 text-[11px] font-bold text-green-700">
-                    <FiCheckCircle size={13} />
-                    Approved
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-50 px-3 py-1.5 text-[11px] font-bold text-purple-700">
+                    <FiShield size={13} />
+                    Pro subscription
                   </span>
                 </div>
 
                 <h2
                   className={`${fredoka.className} mt-3 text-[23px] font-bold leading-tight text-gray-900 sm:text-[27px]`}
                 >
-                  {campaign.name}
+                  One subscription. Your entire organisation.
                 </h2>
 
-                <p className="mt-2 text-[13px] text-gray-500">
-                  Your organisation&apos;s subscription covers this campaign and
-                  other eligible campaigns under the same organisation.
+                <p className="mt-2 text-[13px] leading-6 text-gray-500">
+                  Your organisation&apos;s subscription covers its eligible
+                  campaigns. You won&apos;s need to subscribe separately for
+                  every campaign.
                 </p>
               </div>
 
               <div className="p-6 sm:p-8">
                 {/* Pricing */}
+
                 <div>
                   <p className="text-[12px] font-bold uppercase tracking-[1.1px] text-gray-400">
                     Tippified Pro
@@ -364,6 +410,7 @@ export default function CrowdfundingCheckoutPage() {
                 </div>
 
                 {/* Payment breakdown */}
+
                 <div className="mt-7 overflow-hidden rounded-2xl border border-purple-100 bg-[#faf8ff]">
                   <div className="border-b border-purple-100 px-5 py-4">
                     <p className="text-[11px] font-bold uppercase tracking-[1.1px] text-purple-700">
@@ -417,6 +464,7 @@ export default function CrowdfundingCheckoutPage() {
                 </div>
 
                 {/* Billing timeline */}
+
                 <div className="mt-7">
                   <h3
                     className={`${fredoka.className} text-[17px] font-bold text-gray-900`}
@@ -478,6 +526,7 @@ export default function CrowdfundingCheckoutPage() {
                 </div>
 
                 {/* Important billing disclosure */}
+
                 <div className="mt-8 rounded-2xl border border-amber-100 bg-amber-50/70 p-4 sm:p-5">
                   <div className="flex items-start gap-3">
                     <FiAlertCircle
@@ -504,6 +553,7 @@ export default function CrowdfundingCheckoutPage() {
                 </div>
 
                 {/* Consent */}
+
                 <label className="mt-7 flex cursor-pointer items-start gap-3 rounded-2xl border border-gray-200 p-4 transition hover:border-purple-200">
                   <input
                     type="checkbox"
@@ -525,7 +575,8 @@ export default function CrowdfundingCheckoutPage() {
                   </span>
                 </label>
 
-                {/* Error */}
+                {/* Payment error */}
+
                 {error && (
                   <div
                     role="alert"
@@ -536,6 +587,7 @@ export default function CrowdfundingCheckoutPage() {
                 )}
 
                 {/* Payment button */}
+
                 <button
                   type="button"
                   onClick={handlePayment}
@@ -560,6 +612,7 @@ export default function CrowdfundingCheckoutPage() {
                 </button>
 
                 {/* Security */}
+
                 <div className="mt-5 flex items-center justify-center gap-2 text-[12px] font-medium text-gray-400">
                   <FiShield size={15} className="text-green-600" />
                   Secure card verification powered by Paystack
@@ -591,6 +644,7 @@ export default function CrowdfundingCheckoutPage() {
             </div>
 
             {/* Footer information */}
+
             <div className="mt-6 rounded-2xl border border-gray-100 bg-white p-5 shadow-sm sm:p-6">
               <div className="flex items-start gap-3.5">
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-purple-50 text-purple-700">
@@ -612,10 +666,11 @@ export default function CrowdfundingCheckoutPage() {
               </div>
             </div>
           </>
-        ) : null}
+        )}
       </div>
 
       {/* Footer */}
+
       <footer className="relative border-t border-purple-100 bg-white">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 py-6 text-[12px] text-gray-500 sm:flex-row sm:px-8">
           <p>Powered by Tippified</p>
@@ -637,8 +692,6 @@ export default function CrowdfundingCheckoutPage() {
               Privacy Policy
             </Link>
           </div>
-
-          <p>Discover. Support.</p>
         </div>
       </footer>
     </main>
