@@ -9,14 +9,15 @@ import {
   FiArrowUpRight,
   FiAward,
   FiCalendar,
-  FiCheckCircle,
   FiFlag,
   FiHeart,
+  FiInfo,
   FiLayers,
   FiMail,
   FiMapPin,
   FiShare2,
   FiShield,
+  FiThumbsUp,
   FiTrendingUp,
   FiUsers,
 } from "react-icons/fi";
@@ -402,7 +403,7 @@ export default function PublicOrganisationPage() {
       label: "Achieved",
     },
     {
-      icon: FiCheckCircle,
+      icon: FiThumbsUp,
       value: String(approvalCount),
       label: "Approvals",
     },
@@ -709,7 +710,7 @@ export default function PublicOrganisationPage() {
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <p className="flex items-center gap-1.5 text-[12px] font-extrabold uppercase tracking-[0.16em] text-purple-700">
-                <FiCheckCircle size={14} />
+                <FiThumbsUp size={14} />
                 Community trust
               </p>
               <h2 className="mt-2 font-[Bricolage_Grotesque] text-[22px] font-black tracking-tight text-zinc-950">
@@ -723,7 +724,7 @@ export default function PublicOrganisationPage() {
             {/* Just number + icon, no explanation */}
             <div className="flex items-center gap-2.5 rounded-2xl bg-purple-50 px-4 py-3">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-purple-700 shadow-sm">
-                <FiCheckCircle size={19} />
+                <FiThumbsUp size={19} />
               </span>
               <span className="font-[Bricolage_Grotesque] text-[26px] font-black leading-none text-zinc-950">
                 {approvalCount}
@@ -839,7 +840,7 @@ export default function PublicOrganisationPage() {
           >
             <h2 className="flex items-center gap-2 font-[Bricolage_Grotesque] text-[20px] font-black tracking-tight text-zinc-950">
               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-purple-50 text-purple-700">
-                <FiHeart size={17} />
+                <FiInfo size={17} />
               </span>
               About {organisation.name}
             </h2>
