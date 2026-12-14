@@ -1478,7 +1478,7 @@ export default function CampaignDetailsPage() {
             className="inline-flex h-12 items-center gap-2 rounded-xl border border-purple-700 px-5 text-[14px] font-bold text-purple-700"
           >
             <FiArrowLeft size={16} />
-            Back to my campaigns
+            Back to campaigns
           </Link>
         </div>
       </div>
