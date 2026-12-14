@@ -13,6 +13,8 @@ interface Organisation {
   slug: string;
   about: string;
   city: string;
+  cac_number: string;
+  achieved_campaigns: number;
   country: string;
   logo_url: string | null;
   cover_image_url: string | null;
@@ -494,6 +496,14 @@ export default function PublicOrganisationPage() {
                   All-time raised
                 </p>
               </div>
+              <div className="flex flex-wrap gap-3">
+                <p className="text-xl font-extrabold text-purple-700">
+                  Achieved Campaigns
+                </p>
+                <p className="text-xl font-extrabold text-purple-700">
+                  {organisation.achieved_campaigns ?? 0}
+                </p>
+              </div>
 
               <div className="rounded-2xl bg-purple-50 px-5 py-4">
                 <p className="text-2xl font-extrabold text-purple-700">
@@ -696,6 +706,14 @@ export default function PublicOrganisationPage() {
               {organisation.about}
             </p>
           </section>
+        )}
+        {organisation.cac_number && (
+          <div className="mt-5">
+            <p className="text-sm text-gray-500">CAC Registration Number</p>
+            <p className="font-semibold text-gray-900">
+              {organisation.cac_number}
+            </p>
+          </div>
         )}
 
         {/* APPROVE ORGANISATION */}
