@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 
 const API_BASE_URL = "https://api.tippified.com";
 
@@ -29,7 +29,7 @@ interface VerificationResponse {
   transaction?: Transaction;
 }
 
-export default function PaymentConfirmationPage() {
+function PaymentConfirmationContent() {
   const searchParams = useSearchParams();
 
   const reference = searchParams.get("reference") || searchParams.get("trxref");
@@ -448,5 +448,18 @@ function DetailRow({
         {value}
       </span>
     </div>
+  );
+}
+export default function PaymentConfirmationPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="flex min-h-screen items-center justify-center bg-[#FAF9FF]">
+          <div className="h-12 w-12 animate-spin rounded-full border-4 border-[#E9E1FF] border-t-[#7047D7]" />
+        </main>
+      }
+    >
+      <PaymentConfirmationContent />
+    </Suspense>
   );
 }
