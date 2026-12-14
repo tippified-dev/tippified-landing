@@ -501,7 +501,7 @@ export default function PublicOrganisationPage() {
                   Achieved Campaigns
                 </p>
                 <p className="text-xl font-extrabold text-purple-700">
-                  {organisation.achieved_campaigns ?? 0}
+                  {data?.organisation.achieved_campaigns ?? 0}
                 </p>
               </div>
 
@@ -707,11 +707,11 @@ export default function PublicOrganisationPage() {
             </p>
           </section>
         )}
-        {organisation.cac_number && (
+        {data?.organisation.cac_number && (
           <div className="mt-5">
             <p className="text-sm text-gray-500">CAC Registration Number</p>
             <p className="font-semibold text-gray-900">
-              {organisation.cac_number}
+              {data?.organisation.cac_number}
             </p>
           </div>
         )}
