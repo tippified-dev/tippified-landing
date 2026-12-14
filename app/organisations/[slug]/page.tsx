@@ -56,6 +56,13 @@ export default function PublicOrganisationPage() {
   const [approvalMessage, setApprovalMessage] = useState("");
   const [approvalError, setApprovalError] = useState("");
   const [approvalCount, setApprovalCount] = useState(0);
+  const [showReportForm, setShowReportForm] = useState(false);
+  const [reportEmail, setReportEmail] = useState("");
+  const [reportReason, setReportReason] = useState("");
+  const [reportDescription, setReportDescription] = useState("");
+  const [reportLoading, setReportLoading] = useState(false);
+  const [reportMessage, setReportMessage] = useState("");
+  const [reportError, setReportError] = useState("");
 
   useEffect(() => {
     if (!slug) return;
@@ -227,6 +234,79 @@ export default function PublicOrganisationPage() {
     }
   };
 
+  const submitOrganisationReport = async () => {
+    setReportError("");
+    setReportMessage("");
+
+    if (!reportReason) {
+      setReportError("Please select a reason for your report.");
+      return;
+    }
+
+    if (reportDescription.trim().length < 20) {
+      setReportError(
+        "Please provide at least 20 characters describing the issue.",
+      );
+      return;
+    }
+
+    if (reportDescription.trim().length > 5000) {
+      setReportError("Your report cannot exceed 5000 characters.");
+      return;
+    }
+
+    try {
+      setReportLoading(true);
+
+      const response = await fetch(
+        `${API_BASE_URL}/api/crowdfunding/public/organisations/${encodeURIComponent(slug)}/reports/`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify({
+            reporter_email: reportEmail.trim().toLowerCase(),
+            reason: reportReason,
+            description: reportDescription.trim(),
+          }),
+        },
+      );
+
+      const result = (await response.json()) as {
+        detail?: string;
+        success?: boolean;
+      };
+
+      if (!response.ok) {
+        const errorMessage =
+          result.detail ||
+          "Unable to submit your report. Please check your information and try again.";
+
+        throw new Error(errorMessage);
+      }
+
+      setReportMessage(
+        result.detail ||
+          "Your report has been submitted successfully. Thank you for helping keep Tippified safe.",
+      );
+
+      setReportEmail("");
+      setReportReason("");
+      setReportDescription("");
+      setShowReportForm(false);
+    } catch (err: unknown) {
+      setReportError(
+        err instanceof Error
+          ? err.message
+          : "Something went wrong. Please try again.",
+      );
+    } finally {
+      setReportLoading(false);
+    }
+  };
+
   const formatAmount = (amount: string, currency: string) => {
     const value = Number(amount);
 
@@ -394,7 +474,143 @@ export default function PublicOrganisationPage() {
               </div>
             </div>
           </div>
+
+          <div className="mt-6 flex justify-end">
+            <button
+              type="button"
+              onClick={() => {
+                setShowReportForm((current) => !current);
+                setReportError("");
+                setReportMessage("");
+              }}
+              className="inline-flex items-center gap-2 rounded-xl border border-red-200 px-4 py-2.5 text-sm font-semibold text-red-600 transition hover:bg-red-50"
+            >
+              <span aria-hidden="true">!</span>
+              Report organisation
+            </button>
+          </div>
+
+          {showReportForm && (
+            <div className="mt-6 rounded-2xl border border-red-100 bg-red-50/40 p-5 md:p-6">
+              <h3 className="text-lg font-bold text-[#190D2E]">
+                Report this organisation
+              </h3>
+
+              <p className="mt-2 text-sm leading-6 text-gray-500">
+                Tell us why you believe this organisation should be reviewed.
+                Our team will assess your report.
+              </p>
+
+              <div className="mt-5 space-y-4">
+                <div>
+                  <label
+                    htmlFor="report-email"
+                    className="mb-2 block text-sm font-semibold text-gray-700"
+                  >
+                    Your email (optional)
+                  </label>
+                  <input
+                    id="report-email"
+                    type="email"
+                    value={reportEmail}
+                    onChange={(event) => setReportEmail(event.target.value)}
+                    placeholder="Enter your email address"
+                    disabled={reportLoading}
+                    className="w-full rounded-xl border border-purple-100 bg-white px-4 py-3 text-base outline-none focus:border-purple-500"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="report-reason"
+                    className="mb-2 block text-sm font-semibold text-gray-700"
+                  >
+                    Reason for reporting
+                  </label>
+                  <select
+                    id="report-reason"
+                    value={reportReason}
+                    onChange={(event) => setReportReason(event.target.value)}
+                    disabled={reportLoading}
+                    className="w-full rounded-xl border border-purple-100 bg-white px-4 py-3 text-base outline-none focus:border-purple-500"
+                  >
+                    <option value="">Select a reason</option>
+                    <option value="fraud">Fraud or scam</option>
+                    <option value="misleading">Misleading information</option>
+                    <option value="impersonation">Impersonation</option>
+                    <option value="suspicious">Suspicious activity</option>
+                    <option value="inappropriate">Inappropriate content</option>
+                    <option value="other">Other</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="report-description"
+                    className="mb-2 block text-sm font-semibold text-gray-700"
+                  >
+                    Describe the issue
+                  </label>
+                  <textarea
+                    id="report-description"
+                    value={reportDescription}
+                    onChange={(event) =>
+                      setReportDescription(event.target.value)
+                    }
+                    placeholder="Please explain why you are reporting this organisation..."
+                    rows={5}
+                    maxLength={5000}
+                    disabled={reportLoading}
+                    className="w-full resize-y rounded-xl border border-purple-100 bg-white px-4 py-3 text-base leading-6 outline-none focus:border-purple-500"
+                  />
+                  <p className="mt-1 text-right text-xs text-gray-400">
+                    {reportDescription.length}/5000
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap gap-3">
+                  <button
+                    type="button"
+                    onClick={() => void submitOrganisationReport()}
+                    disabled={reportLoading}
+                    className="rounded-xl bg-red-600 px-6 py-3 text-sm font-bold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {reportLoading ? "Submitting..." : "Submit report"}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowReportForm(false);
+                      setReportError("");
+                    }}
+                    disabled={reportLoading}
+                    className="rounded-xl border border-gray-200 bg-white px-5 py-3 text-sm font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-60"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </section>
+        {reportMessage && (
+          <div
+            role="status"
+            className="mt-5 rounded-xl border border-green-200 bg-green-50 px-5 py-4 text-sm font-medium text-green-700"
+          >
+            {reportMessage}
+          </div>
+        )}
+
+        {reportError && (
+          <div
+            role="alert"
+            className="mt-5 rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-sm font-medium text-red-700"
+          >
+            {reportError}
+          </div>
+        )}
 
         {/* ORGANISATION APPROVALS */}
         <section className="mt-8 rounded-3xl border border-purple-100 bg-white p-6 shadow-sm md:p-8">
