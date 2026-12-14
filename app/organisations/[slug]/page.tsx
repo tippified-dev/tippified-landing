@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { FiShare2 } from "react-icons/fi";
 
 const API_BASE_URL = "https://api.tippified.com";
 
@@ -63,6 +64,8 @@ export default function PublicOrganisationPage() {
   const [reportLoading, setReportLoading] = useState(false);
   const [reportMessage, setReportMessage] = useState("");
   const [reportError, setReportError] = useState("");
+  const [shareMessage, setShareMessage] = useState("");
+  const [shareError, setShareError] = useState("");
 
   useEffect(() => {
     if (!slug) return;
@@ -306,6 +309,34 @@ export default function PublicOrganisationPage() {
       setReportLoading(false);
     }
   };
+  const shareOrganisation = async () => {
+    setShareMessage("");
+    setShareError("");
+
+    const shareUrl = window.location.href;
+
+    const shareData = {
+      title: organisation?.name || "Organisation",
+      text: `Check out ${organisation?.name || "this organisation"} on Tippified Crowdfunding.`,
+      url: shareUrl,
+    };
+
+    try {
+      if (navigator.share && navigator.canShare?.(shareData)) {
+        await navigator.share(shareData);
+        return;
+      }
+
+      await navigator.clipboard.writeText(shareUrl);
+      setShareMessage("Organisation link copied successfully.");
+    } catch (err: unknown) {
+      if (err instanceof Error && err.name === "AbortError") {
+        return;
+      }
+
+      setShareError("Unable to share or copy the organisation link.");
+    }
+  };
 
   const formatAmount = (amount: string, currency: string) => {
     const value = Number(amount);
@@ -478,6 +509,21 @@ export default function PublicOrganisationPage() {
           <div className="mt-6 flex justify-end">
             <button
               type="button"
+              onClick={shareOrganisation}
+              className="inline-flex items-center gap-2 rounded-xl border border-red-200 px-4 py-2.5 text-sm font-semibold text-purple-600 transition hover:bg-purple-50"
+            >
+              <FiShare2 />
+              Share
+            </button>
+            {shareMessage && (
+              <p className="text-sm text-green-600 mt-2">{shareMessage}</p>
+            )}
+
+            {shareError && (
+              <p className="text-sm text-red-600 mt-2">{shareError}</p>
+            )}
+            <button
+              type="button"
               onClick={() => {
                 setShowReportForm((current) => !current);
                 setReportError("");
@@ -486,7 +532,7 @@ export default function PublicOrganisationPage() {
               className="inline-flex items-center gap-2 rounded-xl border border-red-200 px-4 py-2.5 text-sm font-semibold text-red-600 transition hover:bg-red-50"
             >
               <span aria-hidden="true">!</span>
-              Report organisation
+              Report
             </button>
           </div>
 
