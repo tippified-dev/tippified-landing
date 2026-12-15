@@ -322,15 +322,39 @@ ${shareUrl}`;
         .replace(/[^a-z0-9]+/g, "-")
         .replace(/^-|-$/g, "");
 
-      const link = document.createElement("a");
+      const fileName = `tippified-contribution-${safeName}.jpg`;
 
-      link.download = `tippified-contribution-${safeName}.jpg`;
+      // Mobile: use the native sharing sheet to save or share the JPG.
+      if (navigator.share) {
+        const response = await fetch(imageUrl);
+        const blob = await response.blob();
+
+        const file = new File([blob], fileName, {
+          type: "image/jpeg",
+        });
+
+        if (navigator.canShare?.({ files: [file] })) {
+          await navigator.share({
+            files: [file],
+            title: "Tippified Contribution Certificate",
+          });
+          return;
+        }
+      }
+
+      // Desktop and browsers without file sharing support.
+      const link = document.createElement("a");
+      link.download = fileName;
       link.href = imageUrl;
 
       document.body.appendChild(link);
       link.click();
       link.remove();
-    } catch {
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") {
+        return;
+      }
+
       setCertificateError(
         "We couldn't generate your certificate. Please try again.",
       );
