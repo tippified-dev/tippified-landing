@@ -9,7 +9,6 @@ import {
   FiCheckCircle,
   FiClock,
   FiDownload,
-  FiHeart,
   FiRefreshCw,
   FiShare2,
   FiShield,
@@ -542,17 +541,6 @@ ${shareUrl}`;
                   </div>
                 )}
 
-                <div className="mt-6 flex items-start gap-3 rounded-2xl border border-emerald-100 bg-emerald-50 p-4">
-                  <FiHeart
-                    size={19}
-                    className="mt-0.5 shrink-0 text-emerald-600"
-                  />
-                  <p className="text-sm leading-6 text-emerald-800">
-                    Thank you for believing in this campaign. Your support
-                    brings it one step closer to its goal.
-                  </p>
-                </div>
-
                 {/* Certificate download */}
                 <div className="mt-7 rounded-2xl border border-purple-100 p-5">
                   <div className="flex items-start gap-3">
@@ -794,20 +782,15 @@ ${shareUrl}`;
           <div
             ref={certificateRef}
             style={{
-              position: "absolute",
-              left: "0",
+              position: "fixed",
+              left: "-10000px",
               top: 0,
               width: "1200px",
               height: "1600px",
               padding: "55px",
-              opacity: 0,
+              opacity: 1,
               pointerEvents: "none",
               zIndex: -1,
-              background: "#FBF9F5",
-              color: "#24133D",
-              fontFamily: "Georgia, serif",
-              overflow: "hidden",
-              boxSizing: "border-box",
             }}
           >
             <div
