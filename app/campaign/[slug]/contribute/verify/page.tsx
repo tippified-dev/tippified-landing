@@ -788,9 +788,8 @@ ${shareUrl}`;
           <div
             ref={certificateRef}
             style={{
-              position: "fixed",
-              left: "0",
-              top: "0",
+              position: "relative",
+
               width: "1200px",
               height: "1600px",
               padding: "55px",
