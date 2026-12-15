@@ -290,13 +290,19 @@ ${shareUrl}`;
   const encodedCompleteShareText = encodeURIComponent(completeShareText);
 
   const generateCertificateImage = async (): Promise<string> => {
-    if (!certificateRef.current) {
+    const certificate = certificateRef.current;
+
+    if (!certificate) {
       throw new Error("Certificate is not ready.");
     }
 
-    return toJpeg(certificateRef.current, {
+    await document.fonts.ready;
+
+    return toJpeg(certificate, {
       quality: 0.98,
-      pixelRatio: 3,
+      pixelRatio: 2,
+      width: 1200,
+      height: 1600,
       backgroundColor: "#FBF9F5",
       cacheBust: true,
     });
@@ -783,14 +789,19 @@ ${shareUrl}`;
             ref={certificateRef}
             style={{
               position: "fixed",
-              left: "-10000px",
-              top: 0,
+              left: "0",
+              top: "0",
               width: "1200px",
               height: "1600px",
               padding: "55px",
               opacity: 1,
               pointerEvents: "none",
               zIndex: -1,
+              backgroundColor: "#FBF9F5",
+              color: "#24133D",
+              fontFamily: "Georgia, serif",
+              overflow: "hidden",
+              boxSizing: "border-box",
             }}
           >
             <div
