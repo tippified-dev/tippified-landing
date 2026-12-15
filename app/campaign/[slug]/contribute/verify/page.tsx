@@ -296,16 +296,44 @@ ${shareUrl}`;
       throw new Error("Certificate is not ready.");
     }
 
-    await document.fonts.ready;
+    const originalStyle = {
+      position: certificate.style.position,
+      left: certificate.style.left,
+      top: certificate.style.top,
+      zIndex: certificate.style.zIndex,
+    };
 
-    return toJpeg(certificate, {
-      quality: 0.98,
-      pixelRatio: 2,
-      width: 1200,
-      height: 1600,
-      backgroundColor: "#FBF9F5",
-      cacheBust: true,
-    });
+    try {
+      await document.fonts.ready;
+
+      // Temporarily bring the certificate into the viewport.
+      certificate.style.position = "fixed";
+      certificate.style.left = "0";
+      certificate.style.top = "0";
+      certificate.style.zIndex = "999999";
+
+      // Allow the browser to render the certificate.
+      await new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => resolve());
+        });
+      });
+
+      return await toJpeg(certificate, {
+        quality: 0.98,
+        pixelRatio: 2,
+        width: 1200,
+        height: 1600,
+        backgroundColor: "#FBF9F5",
+        cacheBust: true,
+      });
+    } finally {
+      // Restore the hidden certificate position.
+      certificate.style.position = originalStyle.position;
+      certificate.style.left = originalStyle.left;
+      certificate.style.top = originalStyle.top;
+      certificate.style.zIndex = originalStyle.zIndex;
+    }
   };
 
   const handleCertificateDownload = async () => {
