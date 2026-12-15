@@ -788,14 +788,15 @@ ${shareUrl}`;
           <div
             ref={certificateRef}
             style={{
-              position: "relative",
-
+              position: "fixed",
+              left: "-15000px",
+              top: "0",
               width: "1200px",
               height: "1600px",
               padding: "55px",
               opacity: 1,
               pointerEvents: "none",
-              zIndex: -1,
+              zIndex: 1,
               backgroundColor: "#FBF9F5",
               color: "#24133D",
               fontFamily: "Georgia, serif",
