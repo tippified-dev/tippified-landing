@@ -353,7 +353,8 @@ ${shareUrl}`;
       const fileName = `tippified-contribution-${safeName}.jpg`;
 
       // Mobile: use the native sharing sheet to save or share the JPG.
-      if (navigator.share) {
+      const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      if (isMobile && navigator.share) {
         const response = await fetch(imageUrl);
         const blob = await response.blob();
 
