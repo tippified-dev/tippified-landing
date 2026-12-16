@@ -1088,7 +1088,7 @@ export default function PublicOrganisationPage() {
             className="mt-12 flex flex-col items-center"
           >
             <p className="mb-5 text-xs font-extrabold uppercase tracking-[0.18em] text-zinc-400">
-              Connect with {organisation.name}
+              You can connect with {organisation.name}
             </p>
 
             <div className="flex flex-wrap items-center justify-center gap-4">
