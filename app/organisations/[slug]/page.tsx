@@ -717,8 +717,8 @@ export default function PublicOrganisationPage() {
                 Approve {organisation.name}
               </h2>
               <p className="mt-1.5 max-w-xl text-base leading-6 text-zinc-500">
-                Have you supported a campaign on Tippified? Verify your
-                contribution email to show your approval.
+                When you approve this organisation, you trust and believe in it.
+                This help build the organisation&apos;s credibility.
               </p>
             </div>
             {/* Just number + icon, no explanation */}
@@ -730,7 +730,7 @@ export default function PublicOrganisationPage() {
                 {approvalCount}
               </span>
               <span className="text-[13px] font-bold text-zinc-500">
-                Approvals
+                {approvalCount === 1 ? "approval" : "approvals"}
               </span>
             </div>
           </div>
