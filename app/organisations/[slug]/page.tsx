@@ -15,12 +15,21 @@ import {
   FiLayers,
   FiMail,
   FiMapPin,
+  FiPhone,
   FiShare2,
   FiShield,
   FiThumbsUp,
   FiTrendingUp,
   FiUsers,
 } from "react-icons/fi";
+
+import {
+  FaFacebookF,
+  FaInstagram,
+  FaTiktok,
+  FaXTwitter,
+  FaYoutube,
+} from "react-icons/fa6";
 
 const API_BASE_URL = "https://api.tippified.com";
 
@@ -29,6 +38,8 @@ interface Organisation {
   slug: string;
   about: string;
   city: string;
+  email: string;
+  phone_number: string;
   cac_number: string;
   achieved_campaigns: number;
   country: string;
@@ -38,6 +49,11 @@ interface Organisation {
   lifetime_total_raised: string;
   approval_count: number;
   created_at: string;
+  instagram_url?: string;
+  twitter_url?: string;
+  facebook_url?: string;
+  tiktok_url?: string;
+  youtube_url?: string;
 }
 
 interface OrganisationCampaign {
@@ -999,6 +1015,149 @@ export default function PublicOrganisationPage() {
             </div>
           )}
         </section>
+
+        {/* ORGANISATION CONTACT DETAILS */}
+        <motion.section
+          {...fadeUp}
+          className="mt-10 flex flex-col items-center gap-4"
+        >
+          <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-zinc-400">
+            Contact {organisation.name}
+          </p>
+
+          <div className="flex flex-col items-center justify-center gap-3 sm:flex-row sm:gap-6">
+            <a
+              href={`mailto:${organisation.email}`}
+              className="flex items-center gap-2 text-sm font-semibold text-zinc-600 transition-colors hover:text-purple-700"
+            >
+              <FiMail className="text-purple-600" size={17} />
+              <span>{organisation.email}</span>
+            </a>
+
+            {organisation.phone_number?.trim() ? (
+              <a
+                href={`tel:${organisation.phone_number}`}
+                className="flex items-center gap-2 text-sm font-semibold text-zinc-600 transition-colors hover:text-purple-700"
+              >
+                <FiPhone className="text-purple-600" size={17} />
+                <span>{organisation.phone_number}</span>
+              </a>
+            ) : (
+              <span className="flex items-center gap-2 text-sm font-medium text-zinc-400">
+                <FiPhone size={17} />
+                Phone number not provided
+              </span>
+            )}
+          </div>
+        </motion.section>
+        {/* ORGANISATION SOCIAL LINKS */}
+        {[
+          {
+            url: organisation.instagram_url,
+            icon: FaInstagram,
+            label: "Instagram",
+            color: "hover:bg-pink-50 hover:text-pink-600",
+          },
+          {
+            url: organisation.twitter_url,
+            icon: FaXTwitter,
+            label: "X",
+            color: "hover:bg-zinc-100 hover:text-zinc-900",
+          },
+          {
+            url: organisation.facebook_url,
+            icon: FaFacebookF,
+            label: "Facebook",
+            color: "hover:bg-blue-50 hover:text-blue-600",
+          },
+          {
+            url: organisation.tiktok_url,
+            icon: FaTiktok,
+            label: "TikTok",
+            color: "hover:bg-zinc-100 hover:text-zinc-900",
+          },
+          {
+            url: organisation.youtube_url,
+            icon: FaYoutube,
+            label: "YouTube",
+            color: "hover:bg-red-50 hover:text-red-600",
+          },
+        ].filter((social) => social.url?.trim()).length > 0 && (
+          <motion.section
+            {...fadeUp}
+            className="mt-12 flex flex-col items-center"
+          >
+            <p className="mb-5 text-xs font-extrabold uppercase tracking-[0.18em] text-zinc-400">
+              Connect with {organisation.name}
+            </p>
+
+            <div className="flex flex-wrap items-center justify-center gap-4">
+              {[
+                {
+                  url: organisation.instagram_url,
+                  icon: FaInstagram,
+                  label: "Instagram",
+                  color: "hover:bg-pink-50 hover:text-pink-600",
+                },
+                {
+                  url: organisation.twitter_url,
+                  icon: FaXTwitter,
+                  label: "X",
+                  color: "hover:bg-zinc-100 hover:text-zinc-900",
+                },
+                {
+                  url: organisation.facebook_url,
+                  icon: FaFacebookF,
+                  label: "Facebook",
+                  color: "hover:bg-blue-50 hover:text-blue-600",
+                },
+                {
+                  url: organisation.tiktok_url,
+                  icon: FaTiktok,
+                  label: "TikTok",
+                  color: "hover:bg-zinc-100 hover:text-zinc-900",
+                },
+                {
+                  url: organisation.youtube_url,
+                  icon: FaYoutube,
+                  label: "YouTube",
+                  color: "hover:bg-red-50 hover:text-red-600",
+                },
+              ]
+                .filter((social) => social.url?.trim())
+                .map((social, index) => (
+                  <motion.a
+                    key={social.label}
+                    href={social.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Visit ${organisation.name} on ${social.label}`}
+                    title={social.label}
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{
+                      opacity: 1,
+                      y: [0, -7, 0],
+                    }}
+                    transition={{
+                      opacity: { duration: 0.4, delay: index * 0.08 },
+                      y: {
+                        duration: 1.8,
+                        repeat: Infinity,
+                        repeatDelay: 1.2,
+                        ease: "easeInOut",
+                        delay: index * 0.2,
+                      },
+                    }}
+                    whileHover={{ scale: 1.15, y: -5 }}
+                    whileTap={{ scale: 0.92 }}
+                    className={`flex h-12 w-12 items-center justify-center rounded-2xl border border-purple-100 bg-white text-purple-700 shadow-[0_5px_18px_rgba(109,40,217,0.08)] transition-colors ${social.color}`}
+                  >
+                    <social.icon size={21} />
+                  </motion.a>
+                ))}
+            </div>
+          </motion.section>
+        )}
 
         <div className="mt-14 border-t border-purple-100 pt-6 text-center">
           <p className="text-base text-zinc-400">

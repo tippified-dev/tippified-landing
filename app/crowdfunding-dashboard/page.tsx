@@ -52,6 +52,11 @@ interface CrowdfundingAccount {
   cover_image_url?: string | null;
   about?: string;
   cac_number?: string;
+  instagram_url?: string;
+  twitter_url?: string;
+  facebook_url?: string;
+  tiktok_url?: string;
+  youtube_url?: string;
 }
 
 interface PaystackBank {
@@ -520,6 +525,11 @@ export default function CrowdfundingDashboard() {
     about: "",
     city: "",
     country: "",
+    instagram_url: "",
+    twitter_url: "",
+    facebook_url: "",
+    tiktok_url: "",
+    youtube_url: "",
   });
 
   const [savingOrganisation, setSavingOrganisation] = useState(false);
@@ -610,6 +620,11 @@ export default function CrowdfundingDashboard() {
           about: accountData.about || "",
           city: accountData.city || "",
           country: accountData.country || "",
+          instagram_url: accountData.instagram_url || "",
+          twitter_url: accountData.twitter_url || "",
+          facebook_url: accountData.facebook_url || "",
+          tiktok_url: accountData.tiktok_url || "",
+          youtube_url: accountData.youtube_url || "",
         });
       }
     } catch (error) {
@@ -2730,6 +2745,75 @@ export default function CrowdfundingDashboard() {
                           className="w-full resize-y rounded-lg border border-gray-300 px-4 py-3 text-sm outline-none transition focus:border-purple-500 focus:ring-2 focus:ring-purple-100"
                           placeholder="Tell people about your organisation..."
                         />
+                      </div>
+                      {/* SOCIAL MEDIA PROFILES */}
+                      <div className="md:col-span-2 border-t border-gray-100 pt-6">
+                        <div className="mb-5">
+                          <h3 className="text-sm font-semibold text-gray-900">
+                            Social media profiles
+                          </h3>
+                          <p className="mt-1 text-sm text-gray-500">
+                            Add your organisation&apos;s social media links.
+                            Leave any field empty if you do not use that
+                            platform.
+                          </p>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                          {[
+                            {
+                              key: "instagram_url",
+                              label: "Instagram",
+                              placeholder:
+                                "https://instagram.com/yourorganisation",
+                            },
+                            {
+                              key: "twitter_url",
+                              label: "Twitter / X",
+                              placeholder: "https://x.com/yourorganisation",
+                            },
+                            {
+                              key: "facebook_url",
+                              label: "Facebook",
+                              placeholder:
+                                "https://facebook.com/yourorganisation",
+                            },
+                            {
+                              key: "tiktok_url",
+                              label: "TikTok",
+                              placeholder:
+                                "https://tiktok.com/@yourorganisation",
+                            },
+                            {
+                              key: "youtube_url",
+                              label: "YouTube",
+                              placeholder:
+                                "https://youtube.com/@yourorganisation",
+                            },
+                          ].map((social) => (
+                            <div key={social.key}>
+                              <label className="mb-2 block text-sm font-medium text-gray-700">
+                                {social.label}
+                              </label>
+                              <input
+                                type="url"
+                                value={
+                                  organisationForm[
+                                    social.key as keyof typeof organisationForm
+                                  ]
+                                }
+                                onChange={(event) =>
+                                  setOrganisationForm((previous) => ({
+                                    ...previous,
+                                    [social.key]: event.target.value,
+                                  }))
+                                }
+                                className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm outline-none transition focus:border-purple-500 focus:ring-2 focus:ring-purple-100"
+                                placeholder={social.placeholder}
+                              />
+                            </div>
+                          ))}
+                        </div>
                       </div>
                     </div>
 
