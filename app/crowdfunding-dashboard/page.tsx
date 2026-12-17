@@ -44,6 +44,7 @@ interface CrowdfundingAccount {
   representative_position?: string;
   city?: string;
   country?: string;
+  phone_number?: string;
   is_email_verified?: boolean;
   created_at?: string;
 
@@ -525,6 +526,7 @@ export default function CrowdfundingDashboard() {
     about: "",
     city: "",
     country: "",
+    phone_number: "",
     instagram_url: "",
     twitter_url: "",
     facebook_url: "",
@@ -620,6 +622,7 @@ export default function CrowdfundingDashboard() {
           about: accountData.about || "",
           city: accountData.city || "",
           country: accountData.country || "",
+          phone_number: accountData.phone_number ?? "",
           instagram_url: accountData.instagram_url || "",
           twitter_url: accountData.twitter_url || "",
           facebook_url: accountData.facebook_url || "",
@@ -2725,6 +2728,25 @@ export default function CrowdfundingDashboard() {
                           }
                           className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm outline-none transition focus:border-purple-500 focus:ring-2 focus:ring-purple-100"
                           placeholder="Enter country"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="mb-2 block text-sm font-semibold text-zinc-700">
+                          Organisation phone number
+                        </label>
+
+                        <input
+                          type="tel"
+                          value={organisationForm.phone_number}
+                          onChange={(e) =>
+                            setOrganisationForm((prev) => ({
+                              ...prev,
+                              phone_number: e.target.value,
+                            }))
+                          }
+                          placeholder="Enter organisation phone number"
+                          className="w-full rounded-xl border border-zinc-200 bg-white px-4 py-3 text-base outline-none transition focus:border-purple-500 focus:ring-2 focus:ring-purple-100"
                         />
                       </div>
 
