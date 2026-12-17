@@ -122,6 +122,7 @@ export default function PublicOrganisationPage() {
           },
         );
         const result: unknown = await response.json();
+
         if (!response.ok) throw new Error("Organisation not found.");
         if (
           typeof result !== "object" ||
@@ -133,8 +134,14 @@ export default function PublicOrganisationPage() {
           throw new Error("Unable to load this organisation.");
         }
         const parsed = result as OrganisationResponse;
+
         if (!parsed.success)
           throw new Error("Unable to load this organisation.");
+
+        console.log("PUBLIC ORGANISATION API RESPONSE:", parsed);
+
+        console.log("PHONE NUMBER FROM API:", parsed.organisation.phone_number);
+
         setData(parsed);
         setApprovalCount(parsed.organisation.approval_count ?? 0);
       } catch (err: unknown) {
