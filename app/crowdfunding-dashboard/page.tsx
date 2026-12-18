@@ -2837,7 +2837,7 @@ export default function CrowdfundingDashboard() {
                           <p className="mt-1 text-sm text-gray-500">
                             Add your organisation&apos;s social media links.
                             Leave any field empty if you do not use that
-                            platform.
+                            platform or do not have it.
                           </p>
                         </div>
 
