@@ -123,7 +123,7 @@ export default function CampaignContributionPage() {
 
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
-
+  const [hasAgreed, setHasAgreed] = useState(true);
   const targetRaised = campaign ? Number(campaign.fundraising.total_raised) : 0;
   const animatedRaised = useAnimatedNumber(targetRaised);
 
@@ -186,6 +186,11 @@ export default function CampaignContributionPage() {
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setFormError("");
+
+    if (!hasAgreed) {
+      setFormError("Please agree to the contribution terms before proceeding.");
+      return;
+    }
 
     if (!canContribute) {
       setFormError("This campaign is currently not accepting contributions.");
@@ -693,6 +698,36 @@ to { transform: translateX(220%) }
                     </button>
                   </div>
                 </div>
+                {/* CONTRIBUTION AGREEMENT */}
+                <label
+                  className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-5 transition-all ${
+                    hasAgreed
+                      ? "border-purple-200 bg-purple-50/60"
+                      : "border-red-200 bg-red-50/40"
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={hasAgreed}
+                    onChange={(event) => setHasAgreed(event.target.checked)}
+                    className="mt-1 h-5 w-5 shrink-0 cursor-pointer accent-purple-700"
+                  />
+
+                  <span className="text-sm leading-7 text-gray-600">
+                    By continuing to contribute and support this campaign, you
+                    agree that every contribution is voluntary. You are also
+                    agreeing to Tippified&apos;s{" "}
+                    <Link
+                      href="/terms-and-conditions"
+                      target="_blank"
+                      className="font-bold text-purple-700 underline underline-offset-2"
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      terms and conditions for crowdfunding
+                    </Link>
+                    .
+                  </span>
+                </label>
 
                 {formError && (
                   <div
@@ -706,8 +741,12 @@ to { transform: translateX(220%) }
                 {/* Continue button - NO animation, completely static */}
                 <button
                   type="submit"
-                  disabled={submitting}
-                  className="flex w-full items-center justify-center gap-3 rounded-2xl bg-linear-to-r from-[#6D28D9] to-[#A78BFA] px-6 py-5 text-lg font-extrabold text-white shadow-[0_18px_36px_-14px_rgba(109,40,217,0.55)] disabled:cursor-not-allowed disabled:opacity-60"
+                  disabled={submitting || !hasAgreed}
+                  className={`flex w-full items-center justify-center gap-3 rounded-2xl bg-linear-to-r from-[#6D28D9] to-[#A78BFA] px-6 py-5 text-lg font-extrabold text-white shadow-[0_18px_36px_-14px_rgba(109,40,217,0.55)] transition-all ${
+                    !hasAgreed
+                      ? "cursor-not-allowed opacity-40 blur-[1px] saturate-50"
+                      : "hover:brightness-105"
+                  } disabled:cursor-not-allowed`}
                 >
                   {submitting ? (
                     <>
