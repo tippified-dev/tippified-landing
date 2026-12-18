@@ -9,6 +9,7 @@ import {
   FiArrowUpRight,
   FiAward,
   FiCalendar,
+  FiFileText,
   FiFlag,
   FiHeart,
   FiInfo,
@@ -105,6 +106,20 @@ export default function PublicOrganisationPage() {
   const [reportError, setReportError] = useState("");
   const [shareMessage, setShareMessage] = useState("");
   const [shareError, setShareError] = useState("");
+  // CAMPAIGN REQUEST
+  const [showCampaignRequest, setShowCampaignRequest] = useState(false);
+  const [campaignRequestLoading, setCampaignRequestLoading] = useState(false);
+  const [campaignRequestError, setCampaignRequestError] = useState("");
+  const [campaignRequestSuccess, setCampaignRequestSuccess] = useState("");
+  const [campaignRequestReference, setCampaignRequestReference] = useState("");
+
+  const [campaignRequestForm, setCampaignRequestForm] = useState({
+    full_name: "",
+    phone_number: "",
+    email: "",
+    location: "",
+    campaign_description: "",
+  });
 
   useEffect(() => {
     if (!slug) return;
@@ -306,6 +321,75 @@ export default function PublicOrganisationPage() {
       );
     } finally {
       setReportLoading(false);
+    }
+  };
+
+  const submitCampaignRequest = async () => {
+    setCampaignRequestError("");
+    setCampaignRequestSuccess("");
+
+    try {
+      setCampaignRequestLoading(true);
+
+      const response = await fetch(
+        `${API_BASE_URL}/api/crowdfunding/public/organisations/${encodeURIComponent(slug)}/campaign-requests/`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify(campaignRequestForm),
+        },
+      );
+
+      const result = (await response.json()) as {
+        success?: boolean;
+        message?: string;
+        detail?: string;
+        reference?: string;
+        errors?: Record<string, string[]>;
+      };
+
+      if (!response.ok) {
+        const validationErrors = result.errors
+          ? Object.entries(result.errors)
+              .map(
+                ([field, messages]) =>
+                  `${field.replaceAll("_", " ")}: ${messages.join(" ")}`,
+              )
+              .join(" ")
+          : "";
+
+        throw new Error(
+          validationErrors ||
+            result.detail ||
+            result.message ||
+            "Unable to submit your campaign request. Please try again.",
+        );
+      }
+
+      setCampaignRequestReference(result.reference || "");
+      setCampaignRequestSuccess(
+        result.message ||
+          "Your campaign request has been submitted successfully.",
+      );
+
+      setCampaignRequestForm({
+        full_name: "",
+        phone_number: "",
+        email: "",
+        location: "",
+        campaign_description: "",
+      });
+    } catch (err: unknown) {
+      setCampaignRequestError(
+        err instanceof Error
+          ? err.message
+          : "Something went wrong. Please try again.",
+      );
+    } finally {
+      setCampaignRequestLoading(false);
     }
   };
 
@@ -1057,6 +1141,329 @@ export default function PublicOrganisationPage() {
             )}
           </div>
         </motion.section>
+
+        {/* REQUEST A CAMPAIGN */}
+        <motion.section {...fadeUp} className="mt-6 flex justify-center">
+          <motion.button
+            type="button"
+            whileHover={{ scale: 1.03, y: -2 }}
+            whileTap={{ scale: 0.97 }}
+            onClick={() => {
+              setCampaignRequestError("");
+              setCampaignRequestSuccess("");
+              setCampaignRequestReference("");
+              setShowCampaignRequest(true);
+            }}
+            className="inline-flex h-13 items-center justify-center gap-2.5 rounded-2xl bg-purple-700 px-7 text-base font-extrabold text-white shadow-[0_12px_30px_rgba(109,40,217,0.25)] transition hover:bg-purple-800"
+          >
+            <FiHeart size={18} />
+            Request a Campaign
+            <FiArrowUpRight size={17} />
+          </motion.button>
+        </motion.section>
+
+        {/* CAMPAIGN REQUEST MODAL */}
+        <AnimatePresence>
+          {showCampaignRequest && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => {
+                if (!campaignRequestLoading) {
+                  setShowCampaignRequest(false);
+                }
+              }}
+              className="fixed inset-0 z-100 flex items-center justify-center overflow-y-auto bg-[#160b29]/70 px-4 py-6 backdrop-blur-sm"
+            >
+              <motion.div
+                initial={{ opacity: 0, y: 25, scale: 0.97 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 20, scale: 0.97 }}
+                transition={{ duration: 0.25 }}
+                onClick={(e) => e.stopPropagation()}
+                className="relative my-auto w-full max-w-xl overflow-hidden rounded-[26px] bg-white shadow-2xl"
+              >
+                {/* MODAL HEADER */}
+                <div className="relative overflow-hidden bg-linear-to-br from-[#25104f] via-[#4b2185] to-[#7138a8] px-6 py-7 sm:px-8">
+                  <div className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-white/10 blur-2xl" />
+
+                  <button
+                    type="button"
+                    onClick={() => setShowCampaignRequest(false)}
+                    disabled={campaignRequestLoading}
+                    aria-label="Close modal"
+                    className="absolute right-5 top-5 flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white transition hover:bg-white/25 disabled:opacity-50"
+                  >
+                    ×
+                  </button>
+
+                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15 text-white">
+                    <FiFileText size={23} />
+                  </div>
+
+                  <h2 className="mt-4 font-[Bricolage_Grotesque] text-2xl font-black text-white sm:text-[28px]">
+                    Request a Campaign
+                  </h2>
+
+                  <p className="mt-2 max-w-md text-sm leading-6 text-purple-100">
+                    Would you like {organisation.name} to help organise a
+                    fundraising campaign for your cause? Tell us about your
+                    proposal.
+                  </p>
+                </div>
+
+                <div className="max-h-[65vh] overflow-y-auto px-5 py-6 sm:px-8">
+                  {campaignRequestSuccess ? (
+                    <div className="py-5 text-center">
+                      <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+                        <FiAward size={30} />
+                      </div>
+
+                      <h3 className="mt-5 font-[Bricolage_Grotesque] text-2xl font-black text-zinc-950">
+                        Request submitted!
+                      </h3>
+
+                      <p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-zinc-500">
+                        {campaignRequestSuccess}
+                      </p>
+
+                      <div className="mt-6 rounded-2xl border border-purple-100 bg-purple-50 p-5">
+                        <p className="text-xs font-extrabold uppercase tracking-wider text-purple-700">
+                          Your request reference
+                        </p>
+
+                        <p className="mt-3 break-all font-[Bricolage_Grotesque] text-2xl font-black tracking-wider text-zinc-950">
+                          {campaignRequestReference}
+                        </p>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void navigator.clipboard.writeText(
+                              campaignRequestReference,
+                            );
+                          }}
+                          className="mt-3 text-sm font-bold text-purple-700 hover:text-purple-900"
+                        >
+                          Copy reference
+                        </button>
+                      </div>
+
+                      <p className="mt-5 text-sm leading-6 text-zinc-500">
+                        Please keep this reference number. The organisation will
+                        review your proposal and notify you by email when a
+                        decision has been made.
+                      </p>
+
+                      <button
+                        type="button"
+                        onClick={() => setShowCampaignRequest(false)}
+                        className="mt-7 h-12 w-full rounded-xl bg-purple-700 text-sm font-extrabold text-white transition hover:bg-purple-800"
+                      >
+                        Done
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="mb-6">
+                        <h3 className="font-[Bricolage_Grotesque] text-lg font-black text-zinc-950">
+                          Your information
+                        </h3>
+                        <p className="mt-1 text-sm text-zinc-500">
+                          Please provide accurate contact details so the
+                          organisation can reach you.
+                        </p>
+                      </div>
+
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          void submitCampaignRequest();
+                        }}
+                        className="space-y-4"
+                      >
+                        <div>
+                          <label
+                            htmlFor="campaign-request-name"
+                            className="mb-1.5 block text-sm font-bold text-zinc-800"
+                          >
+                            Full name
+                          </label>
+                          <input
+                            id="campaign-request-name"
+                            type="text"
+                            required
+                            minLength={3}
+                            autoComplete="name"
+                            value={campaignRequestForm.full_name}
+                            onChange={(e) =>
+                              setCampaignRequestForm((current) => ({
+                                ...current,
+                                full_name: e.target.value,
+                              }))
+                            }
+                            placeholder="Enter your first name and surname"
+                            disabled={campaignRequestLoading}
+                            className="h-12 w-full rounded-xl border border-purple-100 bg-purple-50/30 px-4 text-base text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-purple-500 focus:bg-white"
+                          />
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor="campaign-request-phone"
+                            className="mb-1.5 block text-sm font-bold text-zinc-800"
+                          >
+                            Working telephone number
+                          </label>
+                          <input
+                            id="campaign-request-phone"
+                            type="tel"
+                            required
+                            minLength={7}
+                            maxLength={30}
+                            autoComplete="tel"
+                            value={campaignRequestForm.phone_number}
+                            onChange={(e) =>
+                              setCampaignRequestForm((current) => ({
+                                ...current,
+                                phone_number: e.target.value,
+                              }))
+                            }
+                            placeholder="Enter your telephone number"
+                            disabled={campaignRequestLoading}
+                            className="h-12 w-full rounded-xl border border-purple-100 bg-purple-50/30 px-4 text-base text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-purple-500 focus:bg-white"
+                          />
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor="campaign-request-email"
+                            className="mb-1.5 block text-sm font-bold text-zinc-800"
+                          >
+                            Email address
+                          </label>
+                          <input
+                            id="campaign-request-email"
+                            type="email"
+                            required
+                            autoComplete="email"
+                            value={campaignRequestForm.email}
+                            onChange={(e) =>
+                              setCampaignRequestForm((current) => ({
+                                ...current,
+                                email: e.target.value,
+                              }))
+                            }
+                            placeholder="Enter your email address"
+                            disabled={campaignRequestLoading}
+                            className="h-12 w-full rounded-xl border border-purple-100 bg-purple-50/30 px-4 text-base text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-purple-500 focus:bg-white"
+                          />
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor="campaign-request-location"
+                            className="mb-1.5 block text-sm font-bold text-zinc-800"
+                          >
+                            Your location
+                          </label>
+                          <input
+                            id="campaign-request-location"
+                            type="text"
+                            required
+                            autoComplete="address-level2"
+                            value={campaignRequestForm.location}
+                            onChange={(e) =>
+                              setCampaignRequestForm((current) => ({
+                                ...current,
+                                location: e.target.value,
+                              }))
+                            }
+                            placeholder="City, State, Country"
+                            disabled={campaignRequestLoading}
+                            className="h-12 w-full rounded-xl border border-purple-100 bg-purple-50/30 px-4 text-base text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-purple-500 focus:bg-white"
+                          />
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor="campaign-request-description"
+                            className="mb-1.5 block text-sm font-bold text-zinc-800"
+                          >
+                            Describe your proposed campaign
+                          </label>
+                          <textarea
+                            id="campaign-request-description"
+                            required
+                            minLength={20}
+                            maxLength={5000}
+                            rows={5}
+                            value={campaignRequestForm.campaign_description}
+                            onChange={(e) =>
+                              setCampaignRequestForm((current) => ({
+                                ...current,
+                                campaign_description: e.target.value,
+                              }))
+                            }
+                            placeholder="Tell the organisation about the cause, who needs support, why funds are needed and how the funds will help..."
+                            disabled={campaignRequestLoading}
+                            className="w-full resize-y rounded-xl border border-purple-100 bg-purple-50/30 px-4 py-3 text-base leading-6 text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-purple-500 focus:bg-white"
+                          />
+                          <p className="mt-1 text-right text-xs text-zinc-400">
+                            {campaignRequestForm.campaign_description.length}
+                            /5000
+                          </p>
+                        </div>
+
+                        {campaignRequestError && (
+                          <div
+                            role="alert"
+                            className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm leading-6 text-red-700"
+                          >
+                            {campaignRequestError}
+                          </div>
+                        )}
+
+                        <div className="rounded-xl bg-purple-50 px-4 py-3">
+                          <p className="text-xs leading-5 text-purple-800">
+                            Submitting this form does not automatically create a
+                            fundraising campaign. {organisation.name} will
+                            review your proposal and contact you by email with
+                            its decision.
+                          </p>
+                        </div>
+
+                        <button
+                          type="submit"
+                          disabled={campaignRequestLoading}
+                          className="flex h-13 w-full items-center justify-center gap-2 rounded-xl bg-purple-700 px-5 text-sm font-extrabold text-white shadow-lg shadow-purple-200 transition hover:bg-purple-800 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          {campaignRequestLoading
+                            ? "Submitting your request..."
+                            : "Submit campaign request"}
+                          {!campaignRequestLoading && (
+                            <FiArrowUpRight size={17} />
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setShowCampaignRequest(false)}
+                          disabled={campaignRequestLoading}
+                          className="h-11 w-full rounded-xl border border-purple-100 text-sm font-bold text-zinc-600 transition hover:bg-purple-50 disabled:opacity-50"
+                        >
+                          Cancel
+                        </button>
+                      </form>
+                    </>
+                  )}
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {/* ORGANISATION SOCIAL LINKS */}
         {[
           {
