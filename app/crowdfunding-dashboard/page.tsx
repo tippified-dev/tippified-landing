@@ -491,7 +491,7 @@ export default function CrowdfundingDashboard() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
-
+  const [campaignRequestCount, setCampaignRequestCount] = useState(0);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [subscription, setSubscription] =
     useState<CrowdfundingSubscriptionResponse | null>(null);
@@ -644,6 +644,46 @@ export default function CrowdfundingDashboard() {
   useEffect(() => {
     fetchAccount();
   }, [fetchAccount]);
+
+  const fetchCampaignRequestCount = useCallback(async () => {
+    if (account?.account_type !== "organisation") {
+      setCampaignRequestCount(0);
+      return;
+    }
+
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/crowdfunding/organisation/campaign-requests/count/`,
+        {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+          headers: {
+            Accept: "application/json",
+          },
+        },
+      );
+
+      const result: {
+        success: boolean;
+        data?: {
+          total: number;
+        };
+      } = await response.json();
+
+      if (response.ok && result.success) {
+        setCampaignRequestCount(result.data?.total ?? 0);
+      }
+    } catch (error) {
+      console.error("Failed to fetch campaign request count:", error);
+    }
+  }, [account?.account_type]);
+
+  useEffect(() => {
+    if (account?.account_type === "organisation") {
+      void fetchCampaignRequestCount();
+    }
+  }, [account?.account_type, fetchCampaignRequestCount]);
 
   const fetchSubscription = useCallback(async () => {
     if (account?.account_type !== "organisation") {
@@ -850,6 +890,12 @@ export default function CrowdfundingDashboard() {
 
     if (label === "My campaigns") {
       router.push("/my-campaigns");
+
+      return;
+    }
+
+    if (label === "Campaign Requests") {
+      router.push("/my-campaigns/campaign-requests");
 
       return;
     }
@@ -1428,7 +1474,21 @@ export default function CrowdfundingDashboard() {
           </p>
 
           <nav className="space-y-1.5">
-            {mainNavigation.map((item) => (
+            {[
+              ...mainNavigation,
+              ...(account.account_type === "organisation"
+                ? [
+                    {
+                      label: "Campaign Requests",
+                      icon: FiUsers,
+                      badge:
+                        campaignRequestCount > 0
+                          ? String(campaignRequestCount)
+                          : undefined,
+                    },
+                  ]
+                : []),
+            ].map((item) => (
               <SidebarItem
                 key={item.label}
                 item={item}
