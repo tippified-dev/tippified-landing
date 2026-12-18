@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import CampaignCard from "../components/CampaignCard";
+import ExploreHeroCarousel from "./ExploreHeroCarousel";
 import ExploreSearchBar from "./ExploreSearchBar";
 
 export const metadata: Metadata = {
@@ -288,33 +289,7 @@ export default async function CrowdfundingExplorePage({
   return (
     <main className="min-h-screen bg-[#faf9fc]">
       <div className="mx-auto max-w-360 px-4 pb-20 pt-6 sm:px-6 sm:pt-10 lg:px-10">
-        <header className="relative overflow-hidden rounded-3xl bg-linear-to-br from-[#25104f] via-[#4b2185] to-[#7138a8] px-5 py-8 text-white sm:px-10 sm:py-14">
-          <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/10 blur-2xl" />
-          <div className="pointer-events-none absolute -bottom-20 left-1/3 h-56 w-56 rounded-full bg-purple-300/20 blur-3xl" />
-          <div className="relative max-w-3xl">
-            <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-purple-200 sm:text-sm">
-              Tippified Crowdfunding
-            </p>
-            <h1 className="mt-3 font-[Bricolage_Grotesque] text-[28px] font-bold leading-[1.1] tracking-tight sm:mt-4 sm:text-5xl">
-              Discover causes.
-              <br />
-              Support meaningful change.
-            </h1>
-            <p className="mt-4 max-w-2xl text-[13px] leading-6 text-purple-100 sm:text-base sm:leading-7">
-              Explore fundraising campaigns from individuals and organisations
-              working to make a difference. Find a cause that matters to you and
-              become part of its story.
-            </p>
-            <div className="mt-6 border-t border-white/20 pt-4 sm:mt-8 sm:pt-5">
-              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-purple-200 sm:text-xs">
-                Today on Tippified
-              </p>
-              <p className="mt-1.5 font-[Bricolage_Grotesque] text-lg font-bold sm:text-2xl">
-                {currentDate}
-              </p>
-            </div>
-          </div>
-        </header>
+        <ExploreHeroCarousel currentDate={currentDate} />
 
         {/* Categories + Search */}
         <section className="mt-8 sm:mt-10">
