@@ -7,12 +7,12 @@ export default function ProCrestBadge({ className = "" }: ProCrestBadgeProps) {
     <span
       className={`inline-flex shrink-0 items-center justify-center ${className}`}
       role="img"
-      aria-label="Tippified Pro"
-      title="Tippified Pro"
+      aria-label="Tippified Pro Verified Organisation"
+      title="Tippified Pro Verified Organisation"
     >
       <svg
-        width="38"
-        height="42"
+        width="25"
+        height="28"
         viewBox="0 0 64 72"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
@@ -37,13 +37,11 @@ export default function ProCrestBadge({ className = "" }: ProCrestBadgeProps) {
           </linearGradient>
         </defs>
 
-        {/* Outer gold crest */}
         <path
           d="M32 2L58 12V34C58 49 47 61 32 70C17 61 6 49 6 34V12L32 2Z"
           fill="url(#crestGold)"
         />
 
-        {/* Inner purple shield */}
         <path
           d="M32 7L53 15V34C53 46 44 57 32 64C20 57 11 46 11 34V15L32 7Z"
           fill="url(#crestPurple)"
@@ -51,22 +49,18 @@ export default function ProCrestBadge({ className = "" }: ProCrestBadgeProps) {
           strokeWidth="1.2"
         />
 
-        {/* Subtle inner highlight */}
         <path
           d="M32 10L50 17V33C50 43 43 52 32 59V10Z"
           fill="url(#crestHighlight)"
         />
 
-        {/* Crown-like ornamental detail */}
         <path
           d="M22 20L26 24L32 17L38 24L42 20L40 28H24L22 20Z"
           fill="url(#crestGold)"
         />
 
-        {/* Stylised Tippified T */}
         <path d="M21 31H43V36H35V51H29V36H21V31Z" fill="url(#crestGold)" />
 
-        {/* Bottom ornamental accent */}
         <path
           d="M24 55L32 60L40 55"
           stroke="#E9C46A"

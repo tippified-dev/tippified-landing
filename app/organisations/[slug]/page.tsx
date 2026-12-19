@@ -573,18 +573,20 @@ export default function PublicOrganisationPage() {
 
                 <div className="min-w-0 pt-0.5">
                   {/* CAC — ATOP */}
-                  {organisation.cac_number && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-50 px-3 py-1.5 text-[12px] font-extrabold text-purple-800 ring-1 ring-purple-100">
-                      <FiShield size={13} />
-                      CAC : {organisation.cac_number}
-                    </span>
-                  )}
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    {organisation.cac_number && (
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-50 px-2.5 py-1 text-[11px] font-bold text-purple-800 ring-1 ring-purple-100">
+                        <FiShield size={12} />
+                        CAC: {organisation.cac_number}
+                      </span>
+                    )}
+
+                    {organisation.has_verified_badge && <ProCrestBadge />}
+                  </div>
                   <div className="flex flex-wrap items-center gap-3">
                     <h1 className="mt-2 font-[Bricolage_Grotesque] text-[26px] font-black leading-[1.1] tracking-tight text-zinc-950 sm:text-[36px]">
                       {organisation.name}
                     </h1>
-
-                    {organisation.has_verified_badge && <ProCrestBadge />}
                   </div>
                   <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] font-medium text-zinc-500">
                     {(organisation.city || organisation.country) && (
