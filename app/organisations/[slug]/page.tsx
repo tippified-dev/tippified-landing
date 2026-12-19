@@ -1,5 +1,6 @@
 "use client";
 
+import ProCrestBadge from "@/app/components/ProCrestBadge";
 import { AnimatePresence, motion } from "framer-motion";
 import Image from "next/image";
 import Link from "next/link";
@@ -42,6 +43,7 @@ interface Organisation {
   email: string;
   phone_number: string;
   cac_number: string;
+  has_verified_badge: boolean;
   achieved_campaigns: number;
   country: string;
   logo_url: string | null;
@@ -574,12 +576,16 @@ export default function PublicOrganisationPage() {
                   {organisation.cac_number && (
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-50 px-3 py-1.5 text-[12px] font-extrabold text-purple-800 ring-1 ring-purple-100">
                       <FiShield size={13} />
-                      CAC {organisation.cac_number}
+                      CAC : {organisation.cac_number}
                     </span>
                   )}
-                  <h1 className="mt-2 font-[Bricolage_Grotesque] text-[26px] font-black leading-[1.1] tracking-tight text-zinc-950 sm:text-[36px]">
-                    {organisation.name}
-                  </h1>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <h1 className="mt-2 font-[Bricolage_Grotesque] text-[26px] font-black leading-[1.1] tracking-tight text-zinc-950 sm:text-[36px]">
+                      {organisation.name}
+                    </h1>
+
+                    {organisation.has_verified_badge && <ProCrestBadge />}
+                  </div>
                   <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] font-medium text-zinc-500">
                     {(organisation.city || organisation.country) && (
                       <span className="flex items-center gap-1.5">
