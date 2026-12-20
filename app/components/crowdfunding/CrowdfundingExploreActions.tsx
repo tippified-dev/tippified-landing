@@ -6,6 +6,7 @@ import { useState, type FormEvent } from "react";
 import {
   FiArrowRight,
   FiArrowUpRight,
+  FiBriefcase,
   FiCalendar,
   FiCheckCircle,
   FiDownload,
@@ -212,6 +213,15 @@ export default function CrowdfundingExploreActions() {
             <FiDownload size={15} />
             Get your contribution history
           </button>
+
+          <Link
+            href="/crowdfunding/organisations"
+            className="inline-flex shrink-0 items-center gap-2 rounded-full border border-purple-200 bg-white px-4 py-2.5 text-[12px] font-semibold text-[#4b2185] transition hover:border-purple-400 hover:bg-purple-50 active:scale-[0.97] sm:text-[13px]"
+          >
+            <FiBriefcase size={15} />
+            See organisations
+            <FiArrowUpRight size={13} className="opacity-50" />
+          </Link>
 
           <button
             type="button"

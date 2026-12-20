@@ -18,6 +18,7 @@ import {
   FiMail,
   FiMapPin,
   FiPhone,
+  FiSend,
   FiShare2,
   FiShield,
   FiThumbsUp,
@@ -982,7 +983,7 @@ export default function PublicOrganisationPage() {
             </div>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-100 px-4 py-2 text-[12px] font-extrabold text-purple-800">
               <FiUsers size={13} />
-              {campaigns.length} campaigns
+              {campaigns.length === 1 ? "campaign" : "campaigns"}
             </span>
           </div>
 
@@ -1164,7 +1165,7 @@ export default function PublicOrganisationPage() {
             }}
             className="inline-flex h-13 items-center justify-center gap-2.5 rounded-2xl bg-purple-700 px-7 text-base font-extrabold text-white shadow-[0_12px_30px_rgba(109,40,217,0.25)] transition hover:bg-purple-800"
           >
-            <FiHeart size={18} />
+            <FiSend size={18} />
             Request a Campaign
             <FiArrowUpRight size={17} />
           </motion.button>
