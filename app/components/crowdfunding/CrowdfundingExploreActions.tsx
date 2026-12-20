@@ -371,7 +371,7 @@ export default function CrowdfundingExploreActions() {
                               setEmail(event.target.value);
                               setHistoryError("");
                             }}
-                            className="w-full rounded-xl border border-zinc-200 bg-[#faf9fc] py-3.5 pl-11 pr-4 text-sm text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-purple-400 focus:bg-white focus:ring-4 focus:ring-purple-100"
+                            className="w-full rounded-xl border border-zinc-200 bg-[#faf9fc] py-3.5 pl-11 pr-4 text-base text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-purple-400 focus:bg-white focus:ring-4 focus:ring-purple-100"
                           />
                         </div>
 
