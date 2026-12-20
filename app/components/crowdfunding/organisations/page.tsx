@@ -100,29 +100,30 @@ function OrganisationCard({
       className="h-full"
     >
       <Link
-        href={`/crowdfunding/organisations/${organisation.slug}`}
+        href={`/organisations/${organisation.slug}`}
         className="group flex h-full flex-col overflow-hidden rounded-[22px] border border-purple-100/80 bg-white shadow-[0_4px_20px_rgba(45,24,75,0.035)] transition duration-300 hover:-translate-y-1 hover:border-purple-200 hover:shadow-[0_15px_35px_rgba(65,35,110,0.10)]"
       >
         {/* Cover image */}
-        <div className="relative h-36 shrink-0 overflow-hidden bg-linear-to-br from-[#5426a8] via-[#7144b5] to-[#b9a0df] sm:h-40">
-          {organisation.cover_image_url && (
-            <Image
-              src={organisation.cover_image_url}
-              alt={`${organisation.name} cover image`}
-              fill
-              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-              className="object-cover transition duration-700 group-hover:scale-105"
-            />
-          )}
+        <div className="relative h-36 shrink-0  bg-linear-to-br from-[#5426a8] via-[#7144b5] to-[#b9a0df] sm:h-40">
+          <div className="absolute inset-0 overflow-hidden">
+            {organisation.cover_image_url && (
+              <Image
+                src={organisation.cover_image_url}
+                alt={`${organisation.name} cover image`}
+                fill
+                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                className="object-cover transition duration-700 group-hover:scale-105"
+              />
+            )}
 
-          <div className="absolute inset-0 bg-linear-to-t from-[#211139]/35 via-transparent to-white/5" />
-
+            <div className="absolute inset-0 bg-linear-to-t from-[#211139]/35 via-transparent to-white/5" />
+          </div>
           <div className="absolute right-4 top-4">
             {organisation.has_verified_badge && <ProCrestBadge />}
           </div>
 
           {/* Organisation logo */}
-          <div className="absolute -bottom-1 left-5 translate-y-1/2">
+          <div className="absolute bottom-0 left-5 z-20 translate-y-1/2">
             <div className="flex h-16.5 w-16.5 items-center justify-center overflow-hidden rounded-[19px] border-[3px] border-white bg-white shadow-[0_5px_18px_rgba(30,15,50,0.14)] sm:h-18 sm:w-18">
               {organisation.logo_url ? (
                 <Image
