@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import CampaignCard from "../components/CampaignCard";
+import CrowdfundingExploreActions from "../components/crowdfunding/CrowdfundingExploreActions";
 import ExploreHeroCarousel from "./ExploreHeroCarousel";
 import ExploreSearchBar from "./ExploreSearchBar";
 
@@ -290,6 +291,8 @@ export default async function CrowdfundingExplorePage({
     <main className="min-h-screen bg-[#faf9fc]">
       <div className="mx-auto max-w-360 px-4 pb-20 pt-6 sm:px-6 sm:pt-10 lg:px-10">
         <ExploreHeroCarousel currentDate={currentDate} />
+
+        <CrowdfundingExploreActions />
 
         {/* Categories + Search */}
         <section className="mt-8 sm:mt-10">
