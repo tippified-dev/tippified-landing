@@ -215,7 +215,7 @@ export default function CrowdfundingExploreActions() {
           </button>
 
           <Link
-            href="/crowdfunding/organisations"
+            href="/components/crowdfunding/organisations"
             className="inline-flex shrink-0 items-center gap-2 rounded-full border border-purple-200 bg-white px-4 py-2.5 text-[12px] font-semibold text-[#4b2185] transition hover:border-purple-400 hover:bg-purple-50 active:scale-[0.97] sm:text-[13px]"
           >
             <FiBriefcase size={15} />
