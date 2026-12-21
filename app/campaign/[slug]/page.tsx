@@ -1,6 +1,7 @@
 "use client";
 
 import CampaignNotActivePage from "@/app/CampaignNotActivePage";
+import { motion } from "framer-motion";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -384,7 +385,7 @@ export default function PublicCampaignPage() {
 
   const [docsOpen, setDocsOpen] = useState(false);
   const [selectedDoc, setSelectedDoc] = useState(0);
-
+  const [documentExpanded, setDocumentExpanded] = useState(false);
   const [followModalOpen, setFollowModalOpen] = useState(false);
   const [reportModalOpen, setReportModalOpen] = useState(false);
 
@@ -2634,7 +2635,10 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
 
               <button
                 type="button"
-                onClick={() => setDocsOpen(false)}
+                onClick={() => {
+                  setDocsOpen(false);
+                  setDocumentExpanded(false);
+                }}
                 aria-label="Close documents"
                 className="flex h-9 w-9 items-center justify-center rounded-full bg-purple-50 text-purple-700"
               >
@@ -2644,15 +2648,43 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
 
             {gallery.length > 0 ? (
               <div className="max-h-[72vh] overflow-y-auto px-5 py-5 sm:px-6">
-                <div className="relative aspect-16/10 w-full overflow-hidden rounded-[20px] bg-purple-50 ring-1 ring-purple-100">
+                <motion.div
+                  layout
+                  onClick={() => setDocumentExpanded((prev) => !prev)}
+                  className={`relative mx-auto cursor-zoom-in overflow-hidden bg-purple-50 ring-1 ring-purple-100 transition-all duration-300 ${
+                    documentExpanded
+                      ? "fixed inset-3 z-120 flex items-center justify-center rounded-2xl bg-[#130a20] sm:inset-6"
+                      : "aspect-16/10 w-full rounded-[20px]"
+                  }`}
+                >
                   <Image
                     src={gallery[selectedDoc].image_url}
                     alt={gallery[selectedDoc].caption || current.name}
                     fill
-                    sizes="(max-width: 720px) 100vw, 720px"
-                    className="object-cover"
+                    sizes={
+                      documentExpanded
+                        ? "100vw"
+                        : "(max-width: 720px) 100vw, 720px"
+                    }
+                    className={
+                      documentExpanded ? "object-contain" : "object-contain"
+                    }
                   />
-                </div>
+
+                  {documentExpanded && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setDocumentExpanded(false);
+                      }}
+                      aria-label="Close enlarged document"
+                      className="absolute right-3 top-3 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-gray-900 shadow-lg"
+                    >
+                      <FiX size={20} />
+                    </button>
+                  )}
+                </motion.div>
 
                 {gallery[selectedDoc].caption && (
                   <p className="mt-3 rounded-2xl bg-purple-50 px-4 py-3 text-sm leading-6 text-gray-600">
@@ -2665,7 +2697,10 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
                     <button
                       key={item.id}
                       type="button"
-                      onClick={() => setSelectedDoc(idx)}
+                      onClick={() => {
+                        setSelectedDoc(idx);
+                        setDocumentExpanded(false);
+                      }}
                       className={`relative aspect-4/3 overflow-hidden rounded-xl ring-2 transition ${
                         idx === selectedDoc
                           ? "ring-purple-600"
