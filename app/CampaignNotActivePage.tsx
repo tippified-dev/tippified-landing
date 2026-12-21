@@ -60,7 +60,7 @@ export default function CampaignNotActivePage({
           </Link>
 
           <Link
-            href="/"
+            href="https://www.tippified.com/crowdfunding"
             className="inline-flex h-11 items-center justify-center rounded-full border border-purple-100 bg-white px-4 text-[14px] font-medium text-gray-600 transition hover:border-purple-200 hover:text-purple-700 sm:border-0 sm:bg-transparent sm:px-0"
           >
             Back to Tippified
@@ -70,7 +70,7 @@ export default function CampaignNotActivePage({
 
       <div className="relative mx-auto max-w-5xl px-4 py-8 sm:px-8 sm:py-12 lg:py-16">
         <Link
-          href="/"
+          href="https://www.tippified.com/crowdfunding"
           className="mb-7 inline-flex items-center gap-2 text-[14px] font-medium text-gray-500 transition hover:text-purple-700"
         >
           <FiArrowLeft />

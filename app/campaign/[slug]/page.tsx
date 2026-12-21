@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   FiArrowRight,
   FiBookOpen,
+  FiBriefcase,
   FiCalendar,
   FiCheckCircle,
   FiChevronDown,
@@ -115,6 +116,7 @@ interface CampaignResponse {
     organisation: {
       name: string | null;
       slug: string | null;
+      logo_url: string | null;
     };
   };
   fundraising: {
@@ -1536,8 +1538,18 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
                 href={orgHref}
                 className="group flex flex-1 items-center gap-3 rounded-2xl bg-linear-to-br from-[#6D28D9] to-[#A78BFA] p-4 text-white shadow-[0_18px_36px_-16px_rgba(109,40,217,0.7)] transition hover:brightness-105 active:scale-[0.99]"
               >
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/20 text-lg font-extrabold backdrop-blur">
-                  {orgName.charAt(0).toUpperCase()}
+                <span className="relative flex h-11 w-11 shrink-0 items-center overflow-hidden justify-center rounded-full bg-purple-50">
+                  {campaign.campaign.organisation.logo_url ? (
+                    <Image
+                      src={campaign.campaign.organisation.logo_url}
+                      alt={`${orgName} logo`}
+                      fill
+                      sizes="44px"
+                      className="object-cover"
+                    />
+                  ) : (
+                    <FiBriefcase className="h-5 w-5 text-[#5426a8]" />
+                  )}
                 </span>
 
                 <span className="min-w-0 flex-1">
