@@ -1,7 +1,7 @@
 "use client";
 
 import CampaignNotActivePage from "@/app/CampaignNotActivePage";
-import { motion } from "framer-motion";
+
 import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -11,6 +11,7 @@ import {
   FiBookOpen,
   FiBriefcase,
   FiCalendar,
+  FiCheck,
   FiCheckCircle,
   FiChevronDown,
   FiExternalLink,
@@ -18,11 +19,13 @@ import {
   FiFileText,
   FiFlag,
   FiImage,
+  FiMaximize2,
   FiMessageCircle,
   FiSend,
   FiShield,
   FiTrendingUp,
   FiUsers,
+  FiVolume2,
   FiX,
   FiZap,
 } from "react-icons/fi";
@@ -1401,7 +1404,7 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
           >
             <div className="mx-auto flex max-w-215 items-start gap-2.5 px-5 py-2 sm:px-6">
               <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-purple-100 text-purple-700">
-                <FiMessageCircle size={14} />
+                <FiVolume2 size={14} />
               </span>
 
               <div className="min-w-0 flex-1">
@@ -2615,19 +2618,25 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
       {docsOpen && (
         <div
           className="modal-backdrop fixed inset-0 z-100 flex items-end justify-center bg-[#190D2E]/45 backdrop-blur-sm sm:items-center sm:p-5"
-          onClick={() => setDocsOpen(false)}
+          onClick={() => {
+            setDocsOpen(false);
+            setDocumentExpanded(false);
+          }}
         >
           <div
             role="dialog"
             aria-modal="true"
-            className="modal-panel max-h-[90vh] w-full max-w-180 overflow-hidden rounded-t-[28px] bg-white shadow-2xl sm:rounded-[28px]"
+            aria-label="Campaign documents"
+            className="modal-panel relative max-h-[90dvh] w-full max-w-180 overflow-hidden rounded-t-[28px] bg-white shadow-2xl sm:rounded-[28px]"
             onClick={(e) => e.stopPropagation()}
           >
+            {/* MODAL HEADER */}
             <div className="flex items-center justify-between gap-3 border-b border-purple-100 px-5 py-4 sm:px-6">
               <div>
                 <p className="text-[11px] font-bold tracking-[0.14em] text-purple-600 uppercase">
                   Campaign Documents
                 </p>
+
                 <h3 className="mt-1 font-['Bricolage_Grotesque'] text-lg font-bold">
                   {gallery.length} {gallery.length === 1 ? "file" : "files"}
                 </h3>
@@ -2640,59 +2649,63 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
                   setDocumentExpanded(false);
                 }}
                 aria-label="Close documents"
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-purple-50 text-purple-700"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-purple-50 text-purple-700 transition hover:bg-purple-100 active:scale-95"
               >
                 <FiX size={18} />
               </button>
             </div>
 
+            {/* DOCUMENT CONTENT */}
             {gallery.length > 0 ? (
-              <div className="max-h-[72vh] overflow-y-auto px-5 py-5 sm:px-6">
-                <motion.div
-                  layout
-                  onClick={() => setDocumentExpanded((prev) => !prev)}
-                  className={`relative mx-auto cursor-zoom-in overflow-hidden bg-purple-50 ring-1 ring-purple-100 transition-all duration-300 ${
-                    documentExpanded
-                      ? "fixed inset-3 z-120 flex items-center justify-center rounded-2xl bg-[#130a20] sm:inset-6"
-                      : "aspect-16/10 w-full rounded-[20px]"
-                  }`}
+              <div className="max-h-[calc(90dvh-76px)] overflow-y-auto px-5 py-5 sm:px-6">
+                {/* MAIN DOCUMENT */}
+                <div
+                  role="button"
+                  tabIndex={0}
+                  aria-label="Enlarge selected document"
+                  onClick={() => setDocumentExpanded(true)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setDocumentExpanded(true);
+                    }
+                  }}
+                  className="group relative aspect-16/10 w-full cursor-zoom-in overflow-hidden rounded-[20px] bg-purple-50 ring-1 ring-purple-100"
                 >
                   <Image
                     src={gallery[selectedDoc].image_url}
                     alt={gallery[selectedDoc].caption || current.name}
                     fill
-                    sizes={
-                      documentExpanded
-                        ? "100vw"
-                        : "(max-width: 720px) 100vw, 720px"
-                    }
-                    className={
-                      documentExpanded ? "object-contain" : "object-contain"
-                    }
+                    sizes="(max-width: 720px) 100vw, 720px"
+                    className="object-contain transition-transform duration-300 group-hover:scale-[1.02]"
                   />
 
-                  {documentExpanded && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setDocumentExpanded(false);
-                      }}
-                      aria-label="Close enlarged document"
-                      className="absolute right-3 top-3 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-gray-900 shadow-lg"
-                    >
-                      <FiX size={20} />
-                    </button>
-                  )}
-                </motion.div>
+                  <div className="absolute bottom-3 right-3 flex items-center gap-2 rounded-full bg-[#211139]/75 px-3 py-2 text-[11px] font-semibold text-white shadow-lg backdrop-blur-md">
+                    <FiMaximize2 size={13} />
+                    Tap to enlarge
+                  </div>
+                </div>
 
+                {/* DOCUMENT CAPTION */}
                 {gallery[selectedDoc].caption && (
                   <p className="mt-3 rounded-2xl bg-purple-50 px-4 py-3 text-sm leading-6 text-gray-600">
                     {gallery[selectedDoc].caption}
                   </p>
                 )}
 
-                <div className="mt-4 grid grid-cols-3 gap-2.5 sm:grid-cols-4">
+                {/* DOCUMENT COUNTER */}
+                <div className="mt-5 flex items-center justify-between">
+                  <p className="text-xs font-bold tracking-wide text-gray-500">
+                    SELECT DOCUMENT
+                  </p>
+
+                  <p className="text-xs font-semibold tabular-nums text-purple-600">
+                    {selectedDoc + 1} / {gallery.length}
+                  </p>
+                </div>
+
+                {/* DOCUMENT THUMBNAILS */}
+                <div className="mt-3 grid grid-cols-3 gap-2.5 sm:grid-cols-4">
                   {gallery.map((item, idx) => (
                     <button
                       key={item.id}
@@ -2701,9 +2714,11 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
                         setSelectedDoc(idx);
                         setDocumentExpanded(false);
                       }}
-                      className={`relative aspect-4/3 overflow-hidden rounded-xl ring-2 transition ${
+                      aria-label={`View document ${idx + 1}`}
+                      aria-pressed={idx === selectedDoc}
+                      className={`relative aspect-4/3 overflow-hidden rounded-xl ring-2 transition-all ${
                         idx === selectedDoc
-                          ? "ring-purple-600"
+                          ? "scale-[0.98] ring-purple-600"
                           : "ring-purple-100 opacity-80 hover:opacity-100"
                       }`}
                     >
@@ -2714,22 +2729,87 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
                         sizes="25vw"
                         className="object-cover"
                       />
+
+                      {idx === selectedDoc && (
+                        <div className="absolute inset-0 flex items-center justify-center bg-purple-900/15">
+                          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white text-purple-700 shadow">
+                            <FiCheck size={14} />
+                          </span>
+                        </div>
+                      )}
                     </button>
                   ))}
                 </div>
               </div>
             ) : (
+              /* EMPTY STATE */
               <div className="px-5 py-10 text-center sm:px-6">
                 <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-purple-50 text-purple-400">
                   <FiImage size={22} />
                 </span>
+
                 <p className="mt-3 font-bold text-gray-600">No documents yet</p>
+
                 <p className="mt-1 text-sm text-gray-400">
                   Files shared by the organizer will appear here.
                 </p>
               </div>
             )}
           </div>
+
+          {/* FULL-SCREEN DOCUMENT VIEWER */}
+          {documentExpanded && gallery[selectedDoc] && (
+            <div
+              className="fixed inset-0 z-200 flex items-center justify-center bg-[#10091B]/97 p-3 sm:p-6"
+              onClick={() => setDocumentExpanded(false)}
+            >
+              {/* TOP CONTROLS */}
+              <div className="absolute left-4 right-4 top-4 z-20 flex items-center justify-between sm:left-6 sm:right-6">
+                <div className="rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs font-semibold text-white backdrop-blur-xl">
+                  Document {selectedDoc + 1} of {gallery.length}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setDocumentExpanded(false)}
+                  aria-label="Close enlarged document"
+                  className="flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white shadow-lg backdrop-blur-xl transition hover:bg-white/20 active:scale-95"
+                >
+                  <FiX size={22} />
+                </button>
+              </div>
+
+              {/* ENLARGED IMAGE */}
+              <div
+                className="relative h-full w-full"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <Image
+                  src={gallery[selectedDoc].image_url}
+                  alt={gallery[selectedDoc].caption || current.name}
+                  fill
+                  sizes="100vw"
+                  className="object-contain"
+                  priority
+                />
+              </div>
+
+              {/* BOTTOM CAPTION */}
+              {gallery[selectedDoc].caption && (
+                <div className="absolute bottom-5 left-4 right-4 z-20 mx-auto max-w-xl rounded-2xl border border-white/10 bg-white/10 px-4 py-3 text-center text-sm leading-6 text-white backdrop-blur-xl sm:bottom-7">
+                  {gallery[selectedDoc].caption}
+                </div>
+              )}
+
+              {!gallery[selectedDoc].caption && (
+                <div className="absolute bottom-6 left-0 right-0 z-20 text-center">
+                  <span className="rounded-full bg-white/10 px-4 py-2 text-xs font-medium text-white/75 backdrop-blur-xl">
+                    Tap outside the document to return
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
     </main>
