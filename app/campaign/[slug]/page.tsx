@@ -1496,7 +1496,7 @@ box-shadow: 0 24px 48px -12px rgba(109,40,217,0.8), 0 0 0 10px rgba(109,40,217,0
             </div>
           </div>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs text-gray-400">
-            <span>{count.toLocaleString("en-NG")} supporters</span>
+            <span>{count === 1 ? "supporter" : "supporters"}</span>
 
             <span className="inline-flex items-center gap-1.5 font-semibold text-purple-600">
               <FiEye size={15} />
