@@ -3726,26 +3726,26 @@ export default function CrowdfundingDashboard() {
               )}
             </div>
           )}
+          {activeSection === "Billing" &&
+            account.account_type === "organisation" && (
+              <BillingSection
+                subscription={subscription?.subscription ?? null}
+                invoices={billingInvoices}
+                invoicesLoading={billingInvoicesLoading}
+                invoicesError={billingInvoicesError}
+                paymentHistory={billingPaymentHistory}
+                historyLoading={billingHistoryLoading}
+                historyError={billingHistoryError}
+                payingInvoiceId={payingInvoiceId}
+                paymentMessage={billingPaymentMessage}
+                onPayInvoice={handlePayBillingInvoice}
+                onRefreshInvoices={fetchBillingInvoices}
+                onRefreshHistory={fetchBillingPaymentHistory}
+              />
+            )}
         </div>
       </div>
 
-      {activeSection === "Billing" &&
-        account.account_type === "organisation" && (
-          <BillingSection
-            subscription={subscription?.subscription ?? null}
-            invoices={billingInvoices}
-            invoicesLoading={billingInvoicesLoading}
-            invoicesError={billingInvoicesError}
-            paymentHistory={billingPaymentHistory}
-            historyLoading={billingHistoryLoading}
-            historyError={billingHistoryError}
-            payingInvoiceId={payingInvoiceId}
-            paymentMessage={billingPaymentMessage}
-            onPayInvoice={handlePayBillingInvoice}
-            onRefreshInvoices={fetchBillingInvoices}
-            onRefreshHistory={fetchBillingPaymentHistory}
-          />
-        )}
       {/* ORGANISATION KYC MODAL */}
       {organizationKYCModalOpen && (
         <div
