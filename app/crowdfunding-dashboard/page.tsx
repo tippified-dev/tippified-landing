@@ -648,9 +648,9 @@ function BillingSection({
   const card = subscription?.card;
 
   return (
-    <div className="space-y-6 pb-10">
+    <div className="space-y-4 pb-6">
       {/* Subscription overview */}
-      <div className="rounded-3xl bg-linear-to-br from-[#5B21B6] via-[#6D28D9] to-[#7C3AED] p-6 text-white shadow-lg sm:p-8">
+      <div className="rounded-2xl bg-linear-to-br from-[#5B21B6] via-[#6D28D9] to-[#7C3AED] p-5 text-white shadow-lg sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-sm font-medium text-purple-100">
@@ -681,7 +681,7 @@ function BillingSection({
           </span>
         </div>
 
-        <div className="mt-8 grid grid-cols-1 gap-5 border-t border-white/20 pt-6 sm:grid-cols-3">
+        <div className="mt-5 grid grid-cols-1 gap-4 border-t border-white/20 pt-4 sm:grid-cols-3">
           <div>
             <p className="text-xs text-purple-100">Subscription price</p>
             <p className="mt-2 text-xl font-semibold">
