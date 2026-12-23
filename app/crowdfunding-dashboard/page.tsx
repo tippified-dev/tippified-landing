@@ -105,6 +105,76 @@ interface CrowdfundingSubscription {
   current_period_start: string | null;
   current_period_end: string | null;
   cancel_at_period_end: boolean;
+
+  next_billing_date?: string | null;
+  last_payment_date?: string | null;
+  failed_payment_count?: number;
+  outstanding_amount?: string | number;
+  outstanding_invoice_count?: number;
+
+  card?: {
+    has_saved_card: boolean;
+    last4: string | null;
+    type: string | null;
+    bank: string | null;
+    exp_month: string | number | null;
+    exp_year: string | number | null;
+  } | null;
+
+  failed_payment_attempts?: Array<{
+    id: number;
+    reference: string;
+    amount: string | number;
+    currency: string;
+    status: string;
+    failure_reason: string | null;
+    attempted_at: string;
+    completed_at: string | null;
+  }>;
+}
+
+interface CrowdfundingSubscriptionInvoice {
+  id: number;
+  subscription_id: number;
+  plan: string;
+  period_start: string;
+  period_end: string;
+  due_date: string;
+  amount: string | number;
+  currency: string;
+  status: string;
+  paid_at: string | null;
+  can_pay_now: boolean;
+  has_pending_attempt: boolean;
+  payment_attempts: Array<{
+    id: number;
+    reference: string;
+    amount: string | number;
+    currency: string;
+    status: string;
+    failure_reason: string | null;
+    attempted_at: string;
+    completed_at: string | null;
+  }>;
+  created_at: string;
+}
+interface CrowdfundingSubscriptionPayment {
+  id: number;
+  reference: string;
+  amount: string | number;
+  currency: string;
+  status: string;
+  failure_reason: string | null;
+  attempted_at: string;
+  completed_at: string | null;
+  invoice: {
+    id: number;
+    period_start: string | null;
+    period_end: string | null;
+    status: string | null;
+    paid_at: string | null;
+  } | null;
+  plan: string;
 }
 
 interface CrowdfundingEntitlements {
@@ -481,6 +551,508 @@ function SubscriptionCard({
   );
 }
 
+interface BillingSectionProps {
+  subscription: CrowdfundingSubscription | null;
+  invoices: CrowdfundingSubscriptionInvoice[];
+  invoicesLoading: boolean;
+  invoicesError: string | null;
+  paymentHistory: CrowdfundingSubscriptionPayment[];
+  historyLoading: boolean;
+  historyError: string | null;
+  payingInvoiceId: number | null;
+  paymentMessage: {
+    type: "success" | "error";
+    text: string;
+  } | null;
+  onPayInvoice: (invoiceId: number) => void;
+  onRefreshInvoices: () => void;
+  onRefreshHistory: () => void;
+}
+
+function BillingSection({
+  subscription,
+  invoices,
+  invoicesLoading,
+  invoicesError,
+  paymentHistory,
+  historyLoading,
+  historyError,
+  payingInvoiceId,
+  paymentMessage,
+  onPayInvoice,
+  onRefreshInvoices,
+  onRefreshHistory,
+}: BillingSectionProps) {
+  const formatMoney = (
+    amount: string | number | null | undefined,
+    currency = "NGN",
+  ) => {
+    const value = Number(amount);
+
+    if (!Number.isFinite(value)) return "—";
+
+    return new Intl.NumberFormat("en-NG", {
+      style: "currency",
+      currency,
+      maximumFractionDigits: 2,
+    }).format(value);
+  };
+
+  const formatDate = (date: string | null | undefined) => {
+    if (!date) return "—";
+
+    const parsedDate = new Date(date);
+
+    if (Number.isNaN(parsedDate.getTime())) return "—";
+
+    return parsedDate.toLocaleDateString("en-NG", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
+  };
+
+  const statusStyle = (status: string) => {
+    switch (status.toLowerCase()) {
+      case "active":
+      case "paid":
+      case "success":
+        return "bg-green-50 text-green-700";
+
+      case "past_due":
+      case "overdue":
+      case "failed":
+        return "bg-red-50 text-red-700";
+
+      case "pending":
+        return "bg-amber-50 text-amber-700";
+
+      case "cancelled":
+      case "canceled":
+      case "void":
+        return "bg-gray-100 text-gray-600";
+
+      default:
+        return "bg-purple-50 text-purple-700";
+    }
+  };
+
+  const displayStatus = (status: string) =>
+    status.replace(/_/g, " ").replace(/\b\w/g, (char) => char.toUpperCase());
+
+  const latestFailure = (invoice: CrowdfundingSubscriptionInvoice) =>
+    [...invoice.payment_attempts]
+      .reverse()
+      .find((attempt) => attempt.status === "failed");
+
+  const card = subscription?.card;
+
+  return (
+    <div className="space-y-6 pb-10">
+      {/* Subscription overview */}
+      <div className="rounded-3xl bg-linear-to-br from-[#5B21B6] via-[#6D28D9] to-[#7C3AED] p-6 text-white shadow-lg sm:p-8">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="text-sm font-medium text-purple-100">
+              Current subscription
+            </p>
+
+            <h2 className="mt-2 font-[Fredoka] text-3xl font-semibold">
+              {subscription?.plan || "Subscription"}
+            </h2>
+
+            <p className="mt-2 text-sm text-purple-100">
+              {subscription?.billing_interval
+                ? `${subscription.billing_interval} billing`
+                : "Organisation subscription"}
+            </p>
+          </div>
+
+          <span
+            className={`rounded-full px-4 py-2 text-xs font-semibold ${
+              subscription?.status === "active"
+                ? "bg-white/20 text-white"
+                : "bg-white text-purple-800"
+            }`}
+          >
+            {subscription?.status
+              ? displayStatus(subscription.status)
+              : "Loading"}
+          </span>
+        </div>
+
+        <div className="mt-8 grid grid-cols-1 gap-5 border-t border-white/20 pt-6 sm:grid-cols-3">
+          <div>
+            <p className="text-xs text-purple-100">Subscription price</p>
+            <p className="mt-2 text-xl font-semibold">
+              {formatMoney(
+                subscription?.price,
+                subscription?.currency || "NGN",
+              )}
+            </p>
+          </div>
+
+          <div>
+            <p className="text-xs text-purple-100">Current period ends</p>
+            <p className="mt-2 text-xl font-semibold">
+              {formatDate(subscription?.current_period_end)}
+            </p>
+          </div>
+
+          <div>
+            <p className="text-xs text-purple-100">Next debit date</p>
+            <p className="mt-2 text-xl font-semibold">
+              {formatDate(subscription?.next_billing_date)}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Outstanding balance and failed payments */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-purple-50 text-purple-700">
+              <FiDollarSign size={21} />
+            </div>
+
+            <div>
+              <p className="text-sm text-gray-500">Outstanding balance</p>
+              <p className="mt-1 text-2xl font-semibold text-gray-900">
+                {formatMoney(
+                  subscription?.outstanding_amount,
+                  subscription?.currency || "NGN",
+                )}
+              </p>
+            </div>
+          </div>
+
+          <p className="mt-4 text-xs text-gray-500">
+            {subscription?.outstanding_invoice_count ?? 0} outstanding
+            invoice(s)
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-red-50 text-red-600">
+              <FiActivity size={21} />
+            </div>
+
+            <div>
+              <p className="text-sm text-gray-500">Failed payment attempts</p>
+              <p className="mt-1 text-2xl font-semibold text-gray-900">
+                {subscription?.failed_payment_count ?? 0}
+              </p>
+            </div>
+          </div>
+
+          <p className="mt-4 text-xs text-gray-500">
+            Total unsuccessful subscription payment attempts
+          </p>
+        </div>
+      </div>
+
+      {/* Saved payment method */}
+      <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm sm:p-6">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h3 className="font-[Fredoka] text-xl font-semibold text-gray-900">
+              Payment method
+            </h3>
+            <p className="mt-1 text-sm text-gray-500">
+              Card authorised for automatic subscription payments.
+            </p>
+          </div>
+
+          <FiCreditCard className="text-purple-700" size={25} />
+        </div>
+
+        {card?.has_saved_card ? (
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-purple-100 bg-purple-50/60 p-4">
+            <div className="flex items-center gap-3">
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white text-purple-700">
+                <FiCreditCard size={24} />
+              </div>
+
+              <div>
+                <p className="font-semibold text-gray-900">
+                  {card.type || "Bank card"} ending in {card.last4 || "----"}
+                </p>
+
+                <p className="mt-1 text-sm text-gray-500">
+                  {card.bank || "Saved card"}
+                </p>
+              </div>
+            </div>
+
+            <div className="text-sm text-gray-600">
+              <p className="text-xs text-gray-400">Expiry date</p>
+              <p className="mt-1 font-medium">
+                {card.exp_month && card.exp_year
+                  ? `${String(card.exp_month).padStart(2, "0")}/${card.exp_year}`
+                  : "Not available"}
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div className="mt-5 rounded-xl border border-dashed border-gray-200 bg-gray-50 p-5 text-center">
+            <FiCreditCard className="mx-auto text-gray-400" size={28} />
+            <p className="mt-3 font-medium text-gray-800">
+              No saved payment card
+            </p>
+            <p className="mt-1 text-sm text-gray-500">
+              A reusable card is required for automatic subscription payments.
+            </p>
+          </div>
+        )}
+      </section>
+
+      {/* Payment response */}
+      {paymentMessage && (
+        <div
+          className={`rounded-xl border p-4 text-sm ${
+            paymentMessage.type === "success"
+              ? "border-green-200 bg-green-50 text-green-800"
+              : "border-red-200 bg-red-50 text-red-800"
+          }`}
+        >
+          {paymentMessage.text}
+        </div>
+      )}
+
+      {/* Outstanding invoices */}
+      <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="font-[Fredoka] text-xl font-semibold text-gray-900">
+              Subscription invoices
+            </h3>
+            <p className="mt-1 text-sm text-gray-500">
+              View outstanding invoices and settle failed payments.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={onRefreshInvoices}
+            disabled={invoicesLoading}
+            className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:opacity-50"
+          >
+            {invoicesLoading ? "Refreshing..." : "Refresh"}
+          </button>
+        </div>
+
+        {invoicesLoading && invoices.length === 0 ? (
+          <div className="py-10 text-center text-sm text-gray-500">
+            Loading invoices...
+          </div>
+        ) : invoicesError ? (
+          <div className="mt-5 rounded-xl bg-red-50 p-4 text-sm text-red-700">
+            <p>{invoicesError}</p>
+            <button
+              type="button"
+              onClick={onRefreshInvoices}
+              className="mt-3 font-semibold underline"
+            >
+              Try again
+            </button>
+          </div>
+        ) : invoices.length === 0 ? (
+          <div className="py-10 text-center">
+            <FiCheckCircle className="mx-auto text-green-600" size={32} />
+            <p className="mt-3 font-semibold text-gray-800">No invoices yet</p>
+            <p className="mt-1 text-sm text-gray-500">
+              Your subscription invoices will appear here.
+            </p>
+          </div>
+        ) : (
+          <div className="mt-5 space-y-4">
+            {invoices.map((invoice) => {
+              const failure = latestFailure(invoice);
+
+              const canPay =
+                invoice.can_pay_now &&
+                !invoice.has_pending_attempt &&
+                payingInvoiceId !== invoice.id;
+
+              return (
+                <div
+                  key={invoice.id}
+                  className="rounded-xl border border-gray-100 p-4 sm:p-5"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p className="font-semibold text-gray-900">
+                        {invoice.plan} subscription
+                      </p>
+
+                      <p className="mt-1 text-sm text-gray-500">
+                        {formatDate(invoice.period_start)} –{" "}
+                        {formatDate(invoice.period_end)}
+                      </p>
+                    </div>
+
+                    <span
+                      className={`rounded-full px-3 py-1 text-xs font-semibold ${statusStyle(invoice.status)}`}
+                    >
+                      {displayStatus(invoice.status)}
+                    </span>
+                  </div>
+
+                  <div className="mt-5 flex flex-wrap items-end justify-between gap-4">
+                    <div>
+                      <p className="text-xs text-gray-400">Invoice amount</p>
+                      <p className="mt-1 text-xl font-semibold text-gray-900">
+                        {formatMoney(invoice.amount, invoice.currency)}
+                      </p>
+                      <p className="mt-2 text-xs text-gray-500">
+                        Due: {formatDate(invoice.due_date)}
+                      </p>
+                    </div>
+
+                    {invoice.status !== "paid" && (
+                      <button
+                        type="button"
+                        disabled={!canPay}
+                        onClick={() => onPayInvoice(invoice.id)}
+                        className="rounded-xl bg-purple-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-purple-800 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {payingInvoiceId === invoice.id
+                          ? "Processing..."
+                          : invoice.has_pending_attempt
+                            ? "Payment pending"
+                            : invoice.can_pay_now
+                              ? "Pay now"
+                              : "Not available"}
+                      </button>
+                    )}
+                  </div>
+
+                  {invoice.status === "paid" && invoice.paid_at && (
+                    <p className="mt-3 text-xs text-green-700">
+                      Paid on {formatDate(invoice.paid_at)}
+                    </p>
+                  )}
+
+                  {failure?.failure_reason && (
+                    <div className="mt-4 rounded-lg bg-red-50 p-3">
+                      <p className="text-xs font-semibold text-red-700">
+                        Previous payment failed
+                      </p>
+                      <p className="mt-1 text-sm text-red-600">
+                        {failure.failure_reason}
+                      </p>
+                    </div>
+                  )}
+
+                  {invoice.has_pending_attempt && (
+                    <p className="mt-3 text-xs text-amber-700">
+                      A payment attempt is awaiting confirmation. Please wait
+                      before trying again.
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Payment history */}
+      <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="font-[Fredoka] text-xl font-semibold text-gray-900">
+              Payment history
+            </h3>
+            <p className="mt-1 text-sm text-gray-500">
+              A record of subscription payment attempts.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={onRefreshHistory}
+            disabled={historyLoading}
+            className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:opacity-50"
+          >
+            {historyLoading ? "Refreshing..." : "Refresh"}
+          </button>
+        </div>
+
+        {historyLoading && paymentHistory.length === 0 ? (
+          <div className="py-10 text-center text-sm text-gray-500">
+            Loading payment history...
+          </div>
+        ) : historyError ? (
+          <div className="mt-5 rounded-xl bg-red-50 p-4 text-sm text-red-700">
+            <p>{historyError}</p>
+            <button
+              type="button"
+              onClick={onRefreshHistory}
+              className="mt-3 font-semibold underline"
+            >
+              Try again
+            </button>
+          </div>
+        ) : paymentHistory.length === 0 ? (
+          <div className="py-10 text-center">
+            <FiCreditCard className="mx-auto text-gray-400" size={30} />
+            <p className="mt-3 font-semibold text-gray-800">
+              No payment history
+            </p>
+            <p className="mt-1 text-sm text-gray-500">
+              Your subscription payment records will appear here.
+            </p>
+          </div>
+        ) : (
+          <div className="mt-5 space-y-3">
+            {paymentHistory.map((payment) => (
+              <div
+                key={payment.id}
+                className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-gray-100 p-4"
+              >
+                <div className="min-w-0">
+                  <p className="font-semibold text-gray-900">
+                    {payment.plan} subscription
+                  </p>
+
+                  <p className="mt-1 text-xs text-gray-500">
+                    {formatDate(payment.attempted_at)}
+                  </p>
+
+                  <p className="mt-1 break-all text-xs text-gray-400">
+                    Ref: {payment.reference}
+                  </p>
+
+                  {payment.failure_reason && (
+                    <p className="mt-2 text-xs text-red-600">
+                      {payment.failure_reason}
+                    </p>
+                  )}
+                </div>
+
+                <div className="text-right">
+                  <p className="font-semibold text-gray-900">
+                    {formatMoney(payment.amount, payment.currency)}
+                  </p>
+
+                  <span
+                    className={`mt-2 inline-block rounded-full px-3 py-1 text-xs font-semibold ${statusStyle(payment.status)}`}
+                  >
+                    {displayStatus(payment.status)}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
 export default function CrowdfundingDashboard() {
   const router = useRouter();
 
@@ -513,6 +1085,35 @@ export default function CrowdfundingDashboard() {
 
   const [subscriptionError, setSubscriptionError] = useState("");
   const [bankAccountModalOpen, setBankAccountModalOpen] = useState(false);
+
+  const [billingInvoices, setBillingInvoices] = useState<
+    CrowdfundingSubscriptionInvoice[]
+  >([]);
+
+  const [billingInvoicesLoading, setBillingInvoicesLoading] = useState(false);
+
+  const [billingInvoicesError, setBillingInvoicesError] = useState<
+    string | null
+  >(null);
+
+  // Billing payment history
+  const [billingPaymentHistory, setBillingPaymentHistory] = useState<
+    CrowdfundingSubscriptionPayment[]
+  >([]);
+
+  const [billingHistoryLoading, setBillingHistoryLoading] = useState(false);
+
+  const [billingHistoryError, setBillingHistoryError] = useState<string | null>(
+    null,
+  );
+
+  // Manual invoice payment
+  const [payingInvoiceId, setPayingInvoiceId] = useState<number | null>(null);
+
+  const [billingPaymentMessage, setBillingPaymentMessage] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
   const [banks, setBanks] = useState<PaystackBank[]>([]);
   const [banksLoading, setBanksLoading] = useState(false);
 
@@ -549,7 +1150,7 @@ export default function CrowdfundingDashboard() {
   const [bankAccountError, setBankAccountError] = useState("");
   const [bankAccountSuccess, setBankAccountSuccess] = useState("");
   const [activeSection, setActiveSection] = useState<
-    "Overview" | "Account settings"
+    "Overview" | "Account settings" | "Billing"
   >("Overview");
 
   const [logoutError, setLogoutError] = useState("");
@@ -731,6 +1332,174 @@ export default function CrowdfundingDashboard() {
     }
   }, [account?.account_type, fetchSubscription]);
 
+  const fetchBillingInvoices = useCallback(async () => {
+    setBillingInvoicesLoading(true);
+    setBillingInvoicesError(null);
+
+    try {
+      const response = await fetch(
+        "https://api.tippified.com/api/crowdfunding/subscription/invoices/",
+        {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+          headers: {
+            Accept: "application/json",
+          },
+        },
+      );
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || "Unable to load billing invoices.");
+      }
+
+      setBillingInvoices(data.invoices || []);
+    } catch (error) {
+      setBillingInvoicesError(
+        error instanceof Error
+          ? error.message
+          : "Unable to load billing invoices.",
+      );
+    } finally {
+      setBillingInvoicesLoading(false);
+    }
+  }, []);
+
+  const fetchBillingPaymentHistory = useCallback(async () => {
+    setBillingHistoryLoading(true);
+    setBillingHistoryError(null);
+
+    try {
+      const response = await fetch(
+        "https://api.tippified.com/api/crowdfunding/subscription/payment-history/",
+        {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+          headers: {
+            Accept: "application/json",
+          },
+        },
+      );
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || "Unable to load payment history.");
+      }
+
+      setBillingPaymentHistory(data.payment_history || []);
+    } catch (error) {
+      setBillingHistoryError(
+        error instanceof Error
+          ? error.message
+          : "Unable to load payment history.",
+      );
+    } finally {
+      setBillingHistoryLoading(false);
+    }
+  }, []);
+
+  const handlePayBillingInvoice = async (invoiceId: number) => {
+    if (payingInvoiceId !== null) return;
+
+    setPayingInvoiceId(invoiceId);
+    setBillingPaymentMessage(null);
+
+    try {
+      // Get CSRF token
+      const csrfResponse = await fetch(
+        "https://api.tippified.com/api/crowdfunding/csrf/",
+        {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+          headers: {
+            Accept: "application/json",
+          },
+        },
+      );
+
+      const csrfData: { csrfToken?: string } = await csrfResponse.json();
+
+      if (!csrfResponse.ok || !csrfData.csrfToken) {
+        throw new Error("Unable to verify your session. Please try again.");
+      }
+
+      // Charge the saved card
+      const response = await fetch(
+        `https://api.tippified.com/api/crowdfunding/subscription/invoices/${invoiceId}/pay/`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfData.csrfToken,
+          },
+        },
+      );
+
+      const data: {
+        success?: boolean;
+        message?: string;
+        detail?: string;
+      } = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(
+          data.message ||
+            data.detail ||
+            "Unable to process this invoice payment.",
+        );
+      }
+
+      setBillingPaymentMessage({
+        type: "success",
+        text: data.message || "Payment request processed successfully.",
+      });
+    } catch (error) {
+      setBillingPaymentMessage({
+        type: "error",
+        text:
+          error instanceof Error
+            ? error.message
+            : "Something went wrong while processing your payment.",
+      });
+    } finally {
+      setPayingInvoiceId(null);
+
+      // Refresh all billing information, even after an error.
+      // A payment may still be pending confirmation.
+      await Promise.all([
+        fetchSubscription(),
+        fetchBillingInvoices(),
+        fetchBillingPaymentHistory(),
+      ]);
+    }
+  };
+
+  useEffect(() => {
+    if (
+      account?.account_type !== "organisation" ||
+      activeSection !== "Billing"
+    ) {
+      return;
+    }
+
+    fetchBillingInvoices();
+    fetchBillingPaymentHistory();
+    fetchSubscription();
+  }, [
+    account?.account_type,
+    activeSection,
+    fetchBillingInvoices,
+    fetchBillingPaymentHistory,
+    fetchSubscription,
+  ]);
+
   const handleStartCampaign = async () => {
     if (account?.account_type !== "organisation") {
       return;
@@ -885,6 +1654,11 @@ export default function CrowdfundingDashboard() {
 
     if (label === "Account settings") {
       setActiveSection("Account settings");
+      return;
+    }
+
+    if (label === "Billing") {
+      setActiveSection("Billing");
       return;
     }
 
@@ -1491,7 +2265,10 @@ export default function CrowdfundingDashboard() {
             ].map((item) => (
               <SidebarItem
                 key={item.label}
-                item={item}
+                item={{
+                  ...item,
+                  active: activeSection === item.label,
+                }}
                 onClick={() => handleNavigation(item.label)}
               />
             ))}
@@ -1505,10 +2282,24 @@ export default function CrowdfundingDashboard() {
             {accountNavigation.map((item) => (
               <SidebarItem
                 key={item.label}
-                item={item}
+                item={{
+                  ...item,
+                  active: activeSection === item.label,
+                }}
                 onClick={() => handleNavigation(item.label)}
               />
             ))}
+
+            {account.account_type === "organisation" && (
+              <SidebarItem
+                item={{
+                  label: "Billing",
+                  icon: FiCreditCard,
+                  active: activeSection === "Billing",
+                }}
+                onClick={() => handleNavigation("Billing")}
+              />
+            )}
 
             {account.account_type === "organisation" && (
               <SidebarItem
@@ -2937,6 +3728,24 @@ export default function CrowdfundingDashboard() {
           )}
         </div>
       </div>
+
+      {activeSection === "Billing" &&
+        account.account_type === "organisation" && (
+          <BillingSection
+            subscription={subscription?.subscription ?? null}
+            invoices={billingInvoices}
+            invoicesLoading={billingInvoicesLoading}
+            invoicesError={billingInvoicesError}
+            paymentHistory={billingPaymentHistory}
+            historyLoading={billingHistoryLoading}
+            historyError={billingHistoryError}
+            payingInvoiceId={payingInvoiceId}
+            paymentMessage={billingPaymentMessage}
+            onPayInvoice={handlePayBillingInvoice}
+            onRefreshInvoices={fetchBillingInvoices}
+            onRefreshHistory={fetchBillingPaymentHistory}
+          />
+        )}
       {/* ORGANISATION KYC MODAL */}
       {organizationKYCModalOpen && (
         <div
