@@ -20,6 +20,7 @@ import {
   FiLogOut,
   FiMenu,
   FiPlus,
+  FiRefreshCw,
   FiSettings,
   FiShield,
   FiTarget,
@@ -175,6 +176,21 @@ interface CrowdfundingSubscriptionPayment {
     paid_at: string | null;
   } | null;
   plan: string;
+}
+
+interface OrganisationContributionCampaign {
+  id: number;
+  name: string;
+  total_raised: string;
+  currency: string;
+  status: string;
+}
+
+interface OrganisationContributionsResponse {
+  success: boolean;
+  campaign_count: number;
+  campaigns: OrganisationContributionCampaign[];
+  currency_totals: Record<string, string>;
 }
 
 interface CrowdfundingEntitlements {
@@ -1053,6 +1069,200 @@ function BillingSection({
   );
 }
 
+interface ContributionsSectionProps {
+  data: OrganisationContributionsResponse | null;
+  loading: boolean;
+  error: string | null;
+  onRefresh: () => void;
+}
+
+function ContributionsSection({
+  data,
+  loading,
+  error,
+  onRefresh,
+}: ContributionsSectionProps) {
+  const formatAmount = (amount: string, currency: string) => {
+    const value = Number(amount);
+
+    try {
+      return new Intl.NumberFormat("en-NG", {
+        style: "currency",
+        currency,
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }).format(Number.isFinite(value) ? value : 0);
+    } catch {
+      return `${currency} ${value.toLocaleString("en-NG")}`;
+    }
+  };
+
+  return (
+    <div className="space-y-7">
+      {/* HEADER */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="font-fredoka text-2xl font-semibold text-zinc-900">
+            Contributions
+          </h1>
+          <p className="mt-1 text-sm text-zinc-500">
+            Track the contributions raised across your campaigns.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={onRefresh}
+          disabled={loading}
+          className="inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <FiRefreshCw className={loading ? "animate-spin" : ""} />
+          Refresh
+        </button>
+      </div>
+
+      {/* LOADING */}
+      {loading && !data && (
+        <div className="rounded-2xl border border-zinc-100 bg-white p-10 text-center">
+          <div className="mx-auto h-8 w-8 animate-spin rounded-full border-4 border-purple-100 border-t-purple-700" />
+          <p className="mt-4 text-sm text-zinc-500">
+            Loading your contributions...
+          </p>
+        </div>
+      )}
+
+      {/* ERROR */}
+      {error && (
+        <div className="rounded-2xl border border-red-100 bg-red-50 p-5">
+          <p className="text-sm font-medium text-red-700">{error}</p>
+          <button
+            type="button"
+            onClick={onRefresh}
+            className="mt-3 text-sm font-semibold text-red-700 underline"
+          >
+            Try again
+          </button>
+        </div>
+      )}
+
+      {/* DATA */}
+      {data && (
+        <>
+          {/* TOTALS */}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="rounded-2xl border border-purple-100 bg-linear-to-br from-purple-50 to-white p-6">
+              <p className="text-sm font-medium text-purple-700">
+                Total contributions
+              </p>
+
+              <h2 className="mt-3 font-fredoka text-3xl font-semibold text-zinc-900">
+                {Object.keys(data.currency_totals).length === 0
+                  ? "—"
+                  : Object.entries(data.currency_totals).length === 1
+                    ? formatAmount(
+                        Object.values(data.currency_totals)[0],
+                        Object.keys(data.currency_totals)[0],
+                      )
+                    : "Multiple currencies"}
+              </h2>
+
+              {Object.keys(data.currency_totals).length > 1 && (
+                <div className="mt-3 space-y-1">
+                  {Object.entries(data.currency_totals).map(
+                    ([currency, amount]) => (
+                      <p
+                        key={currency}
+                        className="text-sm font-medium text-zinc-600"
+                      >
+                        {formatAmount(amount, currency)}
+                      </p>
+                    ),
+                  )}
+                </div>
+              )}
+
+              <p className="mt-2 text-xs text-zinc-500">
+                Combined amount raised across your campaigns, grouped by
+                currency.
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-zinc-100 bg-white p-6">
+              <p className="text-sm font-medium text-zinc-500">
+                Total campaigns
+              </p>
+
+              <h2 className="mt-3 font-fredoka text-3xl font-semibold text-zinc-900">
+                {data.campaign_count}
+              </h2>
+
+              <p className="mt-2 text-xs text-zinc-500">
+                Campaigns included in your contribution totals.
+              </p>
+            </div>
+          </div>
+
+          {/* CAMPAIGN BREAKDOWN */}
+          <div className="overflow-hidden rounded-2xl border border-zinc-100 bg-white">
+            <div className="border-b border-zinc-100 px-6 py-5">
+              <h2 className="font-fredoka text-lg font-semibold text-zinc-900">
+                Campaign breakdown
+              </h2>
+              <p className="mt-1 text-sm text-zinc-500">
+                Current amount raised by each campaign.
+              </p>
+            </div>
+
+            {data.campaigns.length === 0 ? (
+              <div className="px-6 py-14 text-center">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-purple-50">
+                  <FiDollarSign className="text-xl text-purple-700" />
+                </div>
+
+                <h3 className="mt-4 font-semibold text-zinc-900">
+                  No campaigns yet
+                </h3>
+
+                <p className="mt-1 text-sm text-zinc-500">
+                  Your campaign contribution totals will appear here.
+                </p>
+              </div>
+            ) : (
+              <div className="divide-y divide-zinc-100">
+                {data.campaigns.map((campaign) => (
+                  <div
+                    key={campaign.id}
+                    className="flex flex-col gap-3 px-6 py-5 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="min-w-0">
+                      <h3 className="truncate text-sm font-semibold text-zinc-900">
+                        {campaign.name}
+                      </h3>
+
+                      <p className="mt-1 text-xs capitalize text-zinc-500">
+                        {campaign.status.replaceAll("_", " ")}
+                      </p>
+                    </div>
+
+                    <div className="shrink-0">
+                      <p className="text-sm font-semibold text-zinc-900 sm:text-right">
+                        {formatAmount(campaign.total_raised, campaign.currency)}
+                      </p>
+                      <p className="mt-1 text-xs text-zinc-400 sm:text-right">
+                        Amount raised
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 export default function CrowdfundingDashboard() {
   const router = useRouter();
 
@@ -1089,6 +1299,14 @@ export default function CrowdfundingDashboard() {
   const [billingInvoices, setBillingInvoices] = useState<
     CrowdfundingSubscriptionInvoice[]
   >([]);
+  const [organisationContributions, setOrganisationContributions] =
+    useState<OrganisationContributionsResponse | null>(null);
+
+  const [contributionsLoading, setContributionsLoading] = useState(false);
+
+  const [contributionsError, setContributionsError] = useState<string | null>(
+    null,
+  );
 
   const [billingInvoicesLoading, setBillingInvoicesLoading] = useState(false);
 
@@ -1150,7 +1368,11 @@ export default function CrowdfundingDashboard() {
   const [bankAccountError, setBankAccountError] = useState("");
   const [bankAccountSuccess, setBankAccountSuccess] = useState("");
   const [activeSection, setActiveSection] = useState<
-    "Overview" | "Account settings" | "Billing"
+    | "Overview"
+    | "Account settings"
+    | "Billing"
+    | "Contributions"
+    | "Campaign updates"
   >("Overview");
 
   const [logoutError, setLogoutError] = useState("");
@@ -1367,6 +1589,45 @@ export default function CrowdfundingDashboard() {
     }
   }, []);
 
+  const fetchOrganisationContributions = useCallback(async () => {
+    setContributionsLoading(true);
+    setContributionsError(null);
+
+    try {
+      const response = await fetch(
+        "https://api.tippified.com/api/crowdfunding/organisation/contributions/",
+        {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+          headers: {
+            Accept: "application/json",
+          },
+        },
+      );
+
+      const data: OrganisationContributionsResponse & {
+        message?: string;
+      } = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(
+          data.message || "Unable to load your campaign contributions.",
+        );
+      }
+
+      setOrganisationContributions(data);
+    } catch (error: unknown) {
+      setContributionsError(
+        error instanceof Error
+          ? error.message
+          : "Something went wrong while loading contributions.",
+      );
+    } finally {
+      setContributionsLoading(false);
+    }
+  }, []);
+
   const fetchBillingPaymentHistory = useCallback(async () => {
     setBillingHistoryLoading(true);
     setBillingHistoryError(null);
@@ -1499,6 +1760,17 @@ export default function CrowdfundingDashboard() {
     fetchBillingPaymentHistory,
     fetchSubscription,
   ]);
+
+  useEffect(() => {
+    if (
+      account?.account_type !== "organisation" ||
+      activeSection !== "Contributions"
+    ) {
+      return;
+    }
+
+    fetchOrganisationContributions();
+  }, [account?.account_type, activeSection, fetchOrganisationContributions]);
 
   const handleStartCampaign = async () => {
     if (account?.account_type !== "organisation") {
@@ -1660,6 +1932,14 @@ export default function CrowdfundingDashboard() {
 
     if (label === "Billing") {
       setActiveSection("Billing");
+      return;
+    }
+    if (label === "Contributions") {
+      setActiveSection("Contributions");
+      return;
+    }
+    if (label === "Campaign updates") {
+      setActiveSection("Campaign updates");
       return;
     }
 
@@ -3742,6 +4022,16 @@ export default function CrowdfundingDashboard() {
                 onPayInvoice={handlePayBillingInvoice}
                 onRefreshInvoices={fetchBillingInvoices}
                 onRefreshHistory={fetchBillingPaymentHistory}
+              />
+            )}
+          {/* CONTRIBUTIONS */}
+          {activeSection === "Contributions" &&
+            account.account_type === "organisation" && (
+              <ContributionsSection
+                data={organisationContributions}
+                loading={contributionsLoading}
+                error={contributionsError}
+                onRefresh={fetchOrganisationContributions}
               />
             )}
         </div>
