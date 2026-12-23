@@ -1649,6 +1649,7 @@ export default function CrowdfundingDashboard() {
     }
 
     if (label === "Overview") {
+      setActiveSection("Overview");
       return;
     }
 
