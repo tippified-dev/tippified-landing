@@ -29,8 +29,7 @@ import {
   FiZap,
 } from "react-icons/fi";
 import ActivityTeaserSection from "./components/ActivityTeaserSection";
-import AdsterraAd from "./components/adsterra_ads/AdsterraAd001";
-import AdsterraBanner from "./components/AdsterraBanner";
+
 import BannerSlider from "./components/BannerSlider";
 import BlogCardHorizontal from "./components/BlogCardHorizontal";
 import CreatorSignupBanner from "./components/CreatorSignupBanner";
@@ -211,8 +210,6 @@ export default function HomePage(): ReactElement {
         <div className="sticky top-0 z-40" id="live">
           <LiveNowBar />
         </div>
-        <AdsterraBanner />
-        <AdsterraAd />
 
         {/* BLOGS - SAME DESIGN, NOW SERVER RENDERED */}
         <section className="py-12 px-6" id="blog">
