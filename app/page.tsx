@@ -29,6 +29,7 @@ import {
   FiZap,
 } from "react-icons/fi";
 import ActivityTeaserSection from "./components/ActivityTeaserSection";
+import AdsterraBanner from "./components/AdsterraBanner";
 import BannerSlider from "./components/BannerSlider";
 import BlogCardHorizontal from "./components/BlogCardHorizontal";
 import CreatorSignupBanner from "./components/CreatorSignupBanner";
@@ -209,6 +210,7 @@ export default function HomePage(): ReactElement {
         <div className="sticky top-0 z-40" id="live">
           <LiveNowBar />
         </div>
+        <AdsterraBanner />
 
         {/* BLOGS - SAME DESIGN, NOW SERVER RENDERED */}
         <section className="py-12 px-6" id="blog">
@@ -1133,7 +1135,7 @@ export default function HomePage(): ReactElement {
               </div>
               <p className="text-[11px] text-violet-200/40 max-w-md leading-relaxed">
                 Tippified is a product of Grundex Limited. Payments securely
-                powered our Payment Partner.
+                powered by our Payment Partner.
               </p>
             </div>
           </div>
